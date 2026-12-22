@@ -1,0 +1,83 @@
+import { BLOCK, BLOCK_COUNT } from './world.js';
+
+const S = 16, COLS = 8, ROWS = 4;
+const BASE = { 1: '#5fae3f', 2: '#866043', 3: '#82848a', 4: '#dfcf8e', 5: '#6f5030', 6: '#35792c', 7: '#b88a4f', 8: '#4a4a52',
+  9: '#82848a', 10: '#a86b2b', 11: '#cdefff', 12: '#a4503c', 13: '#c93c3c', 14: '#3a6fc8', 15: '#e8c22c', 16: '#ffffff', 17: '#f4d06a',
+  18: '#3a7fd8', 19: '#f1f6fc', 20: '#ff6fa5', 21: '#82848a', 22: '#82848a', 23: '#d8303a', 24: '#f28a1e', 25: '#4f9a35' };
+export const NAMES = { 1: 'Grass', 2: 'Dirt', 3: 'Stone', 4: 'Sand', 5: 'Log', 6: 'Leaves', 7: 'Plank', 9: 'Gold', 11: 'Glass', 12: 'Brick',
+  13: 'Red wool', 14: 'Blue wool', 15: 'Yellow wool', 16: 'Rainbow', 17: 'Glow', 19: 'Snow' };
+// tile numbers: one per block, plus grass side and log top
+const GRASS_SIDE = BLOCK_COUNT, LOG_TOP = BLOCK_COUNT + 1;
+const ORES = { [BLOCK.GOLD]: ['#f7c51c', '#fff2a8'], [BLOCK.EMERALD]: ['#17c45a', '#b9ffd2'], [BLOCK.DIAMOND]: ['#37d8e0', '#e4ffff'] };
+
+function drawTile(g, tile) {
+  const b = tile === GRASS_SIDE ? BLOCK.DIRT : tile === LOG_TOP ? BLOCK.PLANK : tile;
+  const px = (x, y, c, w = 1, h = 1) => { g.fillStyle = c; g.fillRect(x, y, w, h); };
+  // the same speckle every time for a given tile
+  let seed = tile * 7919 + 17;
+  const rand = () => (seed = (seed * 48271) % 2147483647) / 2147483647;
+  if (b === BLOCK.FLOWER) {
+    px(7, 7, '#2f8f3a', 2, 9); px(5, 3, BASE[b], 6, 4); px(6, 2, BASE[b], 4, 6); px(7, 4, '#ffe14d', 2, 2);
+    return;
+  }
+  if (b === BLOCK.TUFT) {
+    for (let x = 0; x < S; x += 2) { const h = 5 + Math.floor(rand() * 10); px(x, S - h, rand() < .5 ? BASE[b] : '#66b545', 1, h); }
+    return;
+  }
+  px(0, 0, BASE[b] || '#000', S, S);
+  for (let x = 0; x < S; x++) for (let y = 0; y < S; y++) {
+    const v = rand(), strength = b === BLOCK.SNOW || b === BLOCK.SAND ? .5 : 1;
+    if (v < .18) px(x, y, `rgba(0,0,0,${.2 * strength})`);
+    else if (v < .36) px(x, y, `rgba(0,0,0,${.09 * strength})`);
+    else if (v > .82) px(x, y, `rgba(255,255,255,${.13 * strength})`);
+  }
+  const line = 'rgba(0,0,0,.34)';
+  if (b === BLOCK.STONE || ORES[b]) for (let i = 0; i < 7; i++) px(Math.floor(rand() * 13), Math.floor(rand() * 15), 'rgba(0,0,0,.14)', 3 + Math.floor(rand() * 3), 1);
+  if (b === BLOCK.DIRT) for (let i = 0; i < 6; i++) px(Math.floor(rand() * 14), Math.floor(rand() * 14), rand() < .5 ? '#6b4a30' : '#9c7656', 2, 2);
+  if (b === BLOCK.LEAVES) for (let i = 0; i < 22; i++) px(Math.floor(rand() * 15), Math.floor(rand() * 15), rand() < .6 ? '#1f5520' : '#57a33c', 2, rand() < .5 ? 1 : 2);
+  if (b === BLOCK.PLANK && tile !== LOG_TOP) for (let y = 3; y < S; y += 4) { px(0, y, line, S, 1); px((y * 5) % S, y - 3, line, 1, 3); }
+  if (tile === LOG_TOP) for (const r of [1, 3, 5]) { g.strokeStyle = line; g.strokeRect(r + .5, r + .5, S - 2 * r - 1, S - 2 * r - 1); }
+  if (b === BLOCK.WOOD) for (let x = 1; x < S; x += 3) { px(x, 0, line, 1, S); px(x + 1, Math.floor(rand() * 12), '#8a673f', 1, 4); }
+  if (b === BLOCK.BRICK) for (let y = 3; y < S; y += 4) { px(0, y, '#cdb7aa', S, 1); px(y % 8 === 3 ? 4 : 12, y - 3, '#cdb7aa', 1, 3); }
+  if (ORES[b]) for (const [x, y] of [[2, 3], [9, 2], [5, 9], [11, 10]]) {
+    const [c, shine] = ORES[b];
+    px(x, y + 1, 'rgba(0,0,0,.35)', 4, 3); px(x + 1, y, c, 2, 4); px(x, y + 1, c, 4, 2); px(x + 1, y + 1, shine);
+  }
+  if (b === BLOCK.APPLE || b === BLOCK.ORANGE) { px(3, 3, 'rgba(255,255,255,.65)', 3, 3); for (const [x, y] of [[0, 0], [12, 0], [0, 12], [12, 12]]) g.clearRect(x, y, 4, 4); for (const [x, y] of [[4, 0], [10, 0], [0, 4], [14, 4], [0, 10], [14, 10], [4, 14], [10, 14]]) g.clearRect(x, y, 2, 2); px(7, 0, '#5b3a1c', 2, 3); px(9, 0, '#3f9d24', 4, 2); }
+  if (b === BLOCK.CHEST) { px(0, 0, '#5d3612', S, 1); px(0, 15, '#5d3612', S, 1); px(0, 0, '#5d3612', 1, S); px(15, 0, '#5d3612', 1, S); px(0, 6, '#5d3612', S, 2); px(6, 5, '#ffd21f', 4, 5); px(7, 7, '#5d3612', 2, 2); }
+  if (b === BLOCK.GLASS) { g.clearRect(1, 1, 14, 14); px(3, 3, '#fff', 1, 4); px(4, 3, '#fff', 3, 1); px(11, 11, '#fff', 2, 2); }
+  if (b === BLOCK.RAINBOW) ['#e5484d', '#f5852a', '#f2cc33', '#4cb85a', '#3d9be0', '#8b5fd6'].forEach((c, i) => px(0, Math.round(i * S / 6), c, S, 3));
+  if (b === BLOCK.GLOW) { px(4, 4, '#fff3c0', 8, 8); px(6, 6, '#ffffff', 4, 4); }
+  if (tile === GRASS_SIDE) {
+    for (let x = 0; x < S; x++) { const h = 3 + Math.floor(rand() * 3); px(x, 0, BASE[1], 1, h); if (rand() < .4) px(x, 1, '#4f9a35'); px(x, h, 'rgba(0,0,0,.2)'); }
+  }
+}
+
+export function makeAtlas() {
+  const atlas = document.createElement('canvas');
+  atlas.width = COLS * S; atlas.height = ROWS * S;
+  const g = atlas.getContext('2d');
+  for (let tile = 1; tile < BLOCK_COUNT + 2; tile++) {
+    g.save(); g.translate((tile % COLS) * S, Math.floor(tile / COLS) * S); drawTile(g, tile); g.restore();
+  }
+  return atlas;
+}
+
+export function faceTile(b, dirY) {
+  if (b === BLOCK.GRASS) return dirY > 0 ? BLOCK.GRASS : dirY < 0 ? BLOCK.DIRT : GRASS_SIDE;
+  if (b === BLOCK.WOOD && dirY !== 0) return LOG_TOP;
+  return b;
+}
+
+export function tileUV(tile) {
+  const u = (tile % COLS) / COLS, v = 1 - (Math.floor(tile / COLS) + 1) / ROWS, pad = 0.001;
+  return [u + pad, v + pad, u + 1 / COLS - pad, v + 1 / ROWS - pad];
+}
+
+export function blockIcon(atlas, b) {
+  const c = document.createElement('canvas');
+  c.width = c.height = S;
+  const t = faceTile(b, 0);
+  c.getContext('2d').drawImage(atlas, (t % COLS) * S, Math.floor(t / COLS) * S, S, S, 0, 0, S, S);
+  return c;
+}
