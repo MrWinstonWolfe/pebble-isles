@@ -76,6 +76,10 @@ export function buildChunk(w, cx, cz) {
           if (w.get(x, y + 1, z) === BLOCK.AIR) quad(water, FACES[2].v, x, y - .15, z, b, 1);
           continue;
         }
+        if (b === BLOCK.LAVA) {
+          if (w.get(x, y + 1, z) === BLOCK.AIR) quad(solid, FACES[2].v, x, y - .15, z, b, 1.15);
+          continue;
+        }
         for (const f of FACES) {
           const nx = x + f.d[0], ny = y + f.d[1], nz = z + f.d[2];
           if (ny < 0 || nx < 0 || nz < 0 || nx >= SX || nz >= SZ) continue;

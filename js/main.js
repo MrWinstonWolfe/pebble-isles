@@ -9,6 +9,10 @@ import { CHARACTERS, faceCanvas, makeAvatar, spawnAnimals, moveAnimals } from '.
 import { host, join } from './net.js';
 import { play, setSound } from './sound.js';
 import { makeSky, makeParticles, makeHand } from './effects.js';
+import { PLACES, PLACE_IDS, inPortal } from './places.js';
+import { spawnCritters, moveCritters, spawnSea, moveSea } from './wildlife.js';
+import { makePortals } from './portals.js';
+import { CRITTERS } from './protocol.js';
 
 const $ = id => document.getElementById(id);
 const SAVE = 'pebble-isles-save', LOOK = 'pebble-isles-look';
@@ -34,13 +38,15 @@ tex.magFilter = tex.minFilter = THREE.NearestFilter;
 tex.colorSpace = THREE.SRGBColorSpace;
 tex.generateMipmaps = false;
 const solidMat = new THREE.MeshBasicMaterial({ map: tex, vertexColors: true, alphaTest: .5 });
-const waterMat = new THREE.MeshBasicMaterial({ map: tex, vertexColors: true, transparent: true, opacity: .65, depthWrite: false });
+const waterMat = new THREE.MeshBasicMaterial({ map: tex, vertexColors: true, transparent: true, opacity: .65, depthWrite: false, side: THREE.DoubleSide }); // seen from below when diving
+const seaMat = new THREE.MeshBasicMaterial({ color: '#3f8fe0', transparent: true, opacity: .75, depthWrite: false, side: THREE.DoubleSide });
+const seaStrips = [];
 
 // endless sea around the islands
 {
-  const sea = new THREE.MeshBasicMaterial({ color: '#3f8fe0', transparent: true, opacity: .75, depthWrite: false });
   const strip = (x, z, w, d) => {
-    const m = new THREE.Mesh(new THREE.PlaneGeometry(w, d), sea);
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(w, d), seaMat);
+    seaStrips.push(m);
     m.rotation.x = -Math.PI / 2; m.position.set(x, WATER_LEVEL + .85, z); scene.add(m);
   };
   strip(SX / 2, -150, 600, 300); strip(SX / 2, SZ + 150, 600, 300); strip(-150, SZ / 2, 300, SZ); strip(SX + 150, SZ / 2, 300, SZ);
@@ -57,6 +63,15 @@ let net = null, role = 'solo', partner = null, playing = false, look = 0;
 let mode = 'dig', selected = BLOCK.PLANK, flying = false, vy = 0, saveTimer = 0, lastSent = 0, farSent = false;
 const player = { x: 0, y: 0, z: 0, yaw: Math.PI / 2, pitch: -.15 };
 const chunks = new Map();
+// every place keeps its own world; saved ones are only built when somebody goes there
+let worlds = new Map(), stored = {}, found = new Set(), place = 'home';
+let sea = [], portals = null, armed = false, underwater = false;
+function worldFor(p) {
+  if (!worlds.has(p)) worlds.set(p, new World(seed, stored[p] || [], p));
+  return worlds.get(p);
+}
+const editsFor = p => worlds.get(p)?.edits() ?? stored[p] ?? [];
+const otherPlaces = () => Object.fromEntries(PLACE_IDS.filter(p => p !== 'home').map(p => [p, editsFor(p)]).filter(([, e]) => e.length));
 
 const store = {
   get: k => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } },
@@ -64,7 +79,7 @@ const store = {
 };
 function save() {
   clearTimeout(saveTimer); saveTimer = 0;
-  if (world && role !== 'guest') store.set(SAVE, { seed, code, edits: world.edits(), p: progress, bag, friends: [...friends] });
+  if (world && role !== 'guest') store.set(SAVE, { seed, code, edits: editsFor('home'), places: otherPlaces(), p: progress, bag, friends: [...friends], found: [...found] });
 }
 const saveSoon = () => { saveTimer ||= setTimeout(save, 1500); };
 addEventListener('pagehide', save);
@@ -84,19 +99,50 @@ function refreshAround(x, z) {
   for (const k of keys) rebuild(...k.split(',').map(Number));
 }
 
-function loadWorld(newSeed, edits) {
-  for (const a of animals) scene.remove(a.mesh);
+function loadWorld(newSeed, edits, places) {
   seed = newSeed;
-  world = new World(seed, edits);
-  for (let cx = 0; cx < SX / CHUNK; cx++) for (let cz = 0; cz < SZ / CHUNK; cz++) rebuild(cx, cz);
-  animals = spawnAnimals(new World(seed), scene); // homes come from the untouched world, the same on both devices
-  for (const a of animals) a.heart.visible = friends.has(a.id);
+  stored = { home: edits };
+  for (const p of PLACE_IDS) if (p !== 'home' && Array.isArray(places?.[p])) stored[p] = places[p];
+  worlds = new Map();
+  show('home');
 }
-function goHome() {
-  Object.assign(player, { x: world.spawn.x, y: world.spawn.y, z: world.spawn.z, yaw: -Math.PI / 2, pitch: -.15 });
+function show(next) {
+  for (const a of animals) scene.remove(a.mesh);
+  for (const f of sea) scene.remove(f.mesh);
+  portals?.remove();
+  place = next;
+  world = worldFor(place);
+  for (let cx = 0; cx < SX / CHUNK; cx++) for (let cz = 0; cz < SZ / CHUNK; cz++) rebuild(cx, cz);
+  const pristine = () => new World(seed, [], place); // homes come from the untouched world, the same on both devices
+  animals = place === 'home' ? spawnAnimals(pristine(), scene) : place === 'critter' ? spawnCritters(pristine(), scene) : [];
+  for (const a of animals) a.heart.visible = (place === 'home' ? friends : found).has(a.id);
+  sea = place === 'shark' ? spawnSea(world, scene) : [];
+  portals = makePortals(world, scene);
+  const look = PLACES[place];
+  scene.background.set(look.sky); scene.fog.color.set(look.fog); scene.fog.near = 50; scene.fog.far = 120;
+  underwater = false;
+  for (const m of seaStrips) m.visible = !!look.sea;
+  if (look.sea) seaMat.color.set(look.sea);
+  seaMat.opacity = place === 'lava' ? 1 : .75;
+  sky.show(place !== 'moon' && place !== 'lava', place !== 'moon');
+  $('bag-found').parentElement.hidden = place !== 'critter';
+}
+function respawn() {
+  Object.assign(player, { x: world.spawn.x, y: world.spawn.y, z: world.spawn.z, yaw: -Math.PI / 2, pitch: -.05 });
   // if someone has built over the start, appear on top
   while (world.solid(Math.floor(player.x), Math.floor(player.y), Math.floor(player.z)) || world.solid(Math.floor(player.x), Math.floor(player.y) + 1, Math.floor(player.z))) player.y++;
-  vy = 0;
+  // at home, look towards the nearest portal
+  const near = place === 'home' && portals?.spots.slice(0, PLACE_IDS.length - 1).sort((a, b) => Math.hypot(a.x - player.x, a.z - player.z) - Math.hypot(b.x - player.x, b.z - player.z))[0];
+  if (near) player.yaw = Math.atan2(player.x - near.x, player.z - near.z);
+  vy = 0; armed = false;
+}
+function travel(to) {
+  if (to !== place) show(to);
+  respawn();
+  play('friend');
+  toast(to === 'shark' ? 'Shark Bay! Swim with the fish, but watch for sharks.' : to === 'critter' ? 'Critter Island! Tap a creature to collect it.' : PLACES[to].name + '!', 3500);
+  updateStars();
+  saveSoon();
 }
 
 // ---------- messages on screen ----------
@@ -139,6 +185,7 @@ function showPanel(name) {
     add('h2', `Star missions: ${stars(progress)} of ${MISSIONS.length}`);
     for (const m of MISSIONS) add('li', `${done(progress, m) ? '\u2605' : '\u2606'} ${m.text}${m.need > 1 ? ` (${progress[m.id]}/${m.need})` : ''}`, done(progress, m) ? 'done' : '');
     add('p', 'Stars unlock new blocks. 4 stars wins a crown!');
+    add('p', `Creatures collected on Critter Island: ${found.size} of ${CRITTERS}`);
   } else if (role === 'guest') {
     add('h2', 'You are playing together');
     add('p', 'You joined your friend\u2019s world.');
@@ -152,6 +199,7 @@ function showPanel(name) {
 function updateStars() {
   $('stars').textContent = stars(progress);
   for (const [k, v] of Object.entries(bag)) $('bag-' + k).textContent = v;
+  $('bag-found').textContent = `${found.size}/${CRITTERS}`;
   if (partner) partner.mesh.userData.crown.visible = stars(progress) >= 4;
   if (panel) showPanel(panel);
 }
@@ -169,9 +217,9 @@ function award(...ids) {
 }
 
 // ---------- changing blocks ----------
-function applyBlock(x, y, z, b) {
-  if (!world.set(x, y, z, b)) return false;
-  refreshAround(x, z);
+function applyBlock(x, y, z, b, p = place) {
+  if (!worldFor(p).set(x, y, z, b)) return false;
+  if (p === place) refreshAround(x, z);
   return true;
 }
 function score(was, b, y) {
@@ -192,11 +240,20 @@ function change(x, y, z, b) {
     else if (TREASURE[was]) toast(FOUND[TREASURE[was]], 1800);
   }
   hand.swing();
-  net?.send({ t: 'set', x, y, z, b });
+  net?.send({ t: 'set', w: place, x, y, z, b });
   if (role !== 'guest') score(was, b, y);
 }
 
+function collect(a) {
+  if (found.has(a.id)) return toast(`You already have ${a.name}!`, 1200);
+  found.add(a.id); a.heart.visible = true;
+  play('treasure');
+  toast(found.size === CRITTERS ? `You collected all ${CRITTERS} creatures!` : `You found ${a.name}! ${found.size} of ${CRITTERS}`, 3500);
+  net?.send({ t: 'catch', id: a.id });
+  updateStars(); saveSoon();
+}
 function befriend(a) {
+  if (place === 'critter') return collect(a);
   play('friend');
   if (friends.has(a.id)) return toast(`The ${a.name.toLowerCase()} is your friend!`, 1200);
   friends.add(a.id); a.heart.visible = true;
@@ -229,7 +286,7 @@ function act(action, nx = 0, ny = 0) {
   }
   const at = hit.b === BLOCK.FLOWER || hit.b === BLOCK.TUFT ? hit : hit.place;
   if (!at || !world.inside(at.x, at.y, at.z)) return;
-  if (overlapsBlock(player, at.x, at.y, at.z) || (partner && overlapsBlock(partner.target, at.x, at.y, at.z))) return;
+  if (overlapsBlock(player, at.x, at.y, at.z) || (partner && partner.target.w === place && overlapsBlock(partner.target, at.x, at.y, at.z))) return;
   change(at.x, at.y, at.z, selected);
 }
 
@@ -239,7 +296,7 @@ function addPartner(who) {
   const mesh = makeAvatar(who);
   mesh.position.set(world.spawn.x, world.spawn.y, world.spawn.z);
   scene.add(mesh);
-  partner = { mesh, look: who, target: { ...world.spawn, yaw: 0 } };
+  partner = { mesh, look: who, target: { ...world.spawn, yaw: 0, w: place } };
   updateStars();
 }
 function removePartner() {
@@ -248,18 +305,26 @@ function removePartner() {
 }
 function onPosition(m) {
   if (!partner || partner.look !== m.look) addPartner(m.look);
-  Object.assign(partner.target, { x: m.x, y: m.y, z: m.z, yaw: m.yaw });
+  const w = m.w || 'home';
+  if (w !== partner.target.w) partner.mesh.position.set(m.x, m.y, m.z); // no gliding across after a portal
+  Object.assign(partner.target, { x: m.x, y: m.y, z: m.z, yaw: m.yaw, w });
 }
 
+function caught(id) {
+  found.add(id);
+  if (place === 'critter' && animals[id]) animals[id].heart.visible = true;
+  updateStars();
+}
 function hostMessage(m) {
   if (m.t === 'pos') onPosition(m);
   else if (m.t === 'set') {
-    const was = world.get(m.x, m.y, m.z);
+    const w = m.w || 'home', was = worldFor(w).get(m.x, m.y, m.z);
     const allowed = m.b === BLOCK.AIR ? was !== BLOCK.AIR && was !== BLOCK.BEDROCK : unlockedBlocks(progress).includes(m.b);
-    if (allowed && applyBlock(m.x, m.y, m.z, m.b)) score(was, m.b, m.y);
-    else net.send({ t: 'set', x: m.x, y: m.y, z: m.z, b: was }); // undo on their screen
-  } else if (m.t === 'heart' && animals[m.id] && !friends.has(m.id)) {
-    friends.add(m.id); animals[m.id].heart.visible = true; award('friend');
+    if (allowed && applyBlock(m.x, m.y, m.z, m.b, w)) { score(was, m.b, m.y); saveSoon(); }
+    else net.send({ t: 'set', w, x: m.x, y: m.y, z: m.z, b: was }); // undo on their screen
+  } else if (m.t === 'heart' && !friends.has(m.id)) {
+    friends.add(m.id); if (place === 'home' && animals[m.id]) animals[m.id].heart.visible = true; award('friend');
+  } else if (m.t === 'catch') { caught(m.id); saveSoon();
   } else if (m.t === 'event' && m.id === 'far') award('far');
 }
 function invite() {
@@ -268,7 +333,7 @@ function invite() {
   net = host(code, {
     onCode: c => { code = c; save(); if (panel === 'invite') showPanel('invite'); },
     onJoin: () => {
-      net.send({ t: 'welcome', seed, edits: world.edits(), p: progress, bag, friends: [...friends] });
+      net.send({ t: 'welcome', seed, edits: editsFor('home'), places: otherPlaces(), p: progress, bag, friends: [...friends], found: [...found] });
       toast('Your friend has arrived!'); play('friend');
       lastSent = 0;
     },
@@ -283,13 +348,15 @@ function guestMessage(m) {
     progress = loadProgress(m.p);
     bag = loadBag(m.bag);
     friends = new Set(m.friends.filter(Number.isInteger));
-    loadWorld(m.seed, m.edits);
+    found = new Set((Array.isArray(m.found) ? m.found : []).filter(Number.isInteger));
+    loadWorld(m.seed, m.edits, m.places);
     start();
     toast('You joined your friend!');
   } else if (!world) return;
   else if (m.t === 'pos') onPosition(m);
-  else if (m.t === 'set') applyBlock(m.x, m.y, m.z, m.b);
-  else if (m.t === 'heart' && animals[m.id]) { friends.add(m.id); animals[m.id].heart.visible = true; }
+  else if (m.t === 'set') applyBlock(m.x, m.y, m.z, m.b, m.w || 'home');
+  else if (m.t === 'heart') { friends.add(m.id); if (place === 'home' && animals[m.id]) animals[m.id].heart.visible = true; }
+  else if (m.t === 'catch') caught(m.id);
   else if (m.t === 'progress') {
     const next = loadProgress(m.p);
     const won = MISSIONS.filter(x => done(next, x) && !done(progress, x)).map(x => x.id);
@@ -303,8 +370,8 @@ function guestMessage(m) {
 function start() {
   playing = true;
   flying = false; farSent = false; setFly(false); setMode('dig');
-  goHome();
-  if (role === 'guest') player.x += 1;
+  respawn();
+  if (role === 'guest') player.z += 1;
   $('title').hidden = true; $('hud').hidden = false;
   $('hint').textContent = 'Click to look. Left click dig, right click build. WASD move, Space jump, F fly, 1-9 blocks, Esc to use buttons.';
   drawBar(); updateStars(); showPanel('');
@@ -313,6 +380,7 @@ function stop(message = '') {
   save();
   net?.close(); net = null; role = 'solo'; playing = false;
   removePartner();
+  if (place !== 'home') show('home');
   document.exitPointerLock?.();
   $('hud').hidden = true; $('title').hidden = false;
   $('status').textContent = message;
@@ -323,8 +391,9 @@ function playSolo(fresh) {
   progress = loadProgress(saved?.p);
   bag = loadBag(saved?.bag);
   friends = new Set(Array.isArray(saved?.friends) ? saved.friends : []);
+  found = new Set(Array.isArray(saved?.found) ? saved.found : []);
   code = cleanCode(saved?.code || store.get(SAVE)?.code || '');
-  loadWorld(Number.isInteger(saved?.seed) ? saved.seed : crypto.getRandomValues(new Uint32Array(1))[0], Array.isArray(saved?.edits) ? saved.edits : []);
+  loadWorld(Number.isInteger(saved?.seed) ? saved.seed : crypto.getRandomValues(new Uint32Array(1))[0], Array.isArray(saved?.edits) ? saved.edits : [], saved?.places);
   start(); save();
   if (stars(progress) === 0) toast('Press the star to see your missions!', 4000);
 }
@@ -356,7 +425,7 @@ $('looks').children[CHARACTERS[store.get(LOOK)] ? store.get(LOOK) : 0].click();
 
 $('missionsBtn').onclick = () => showPanel(panel === 'missions' ? '' : 'missions');
 $('invite').onclick = () => { if (role !== 'guest') invite(); showPanel(panel === 'invite' ? '' : 'invite'); };
-$('home').onclick = () => { goHome(); showPanel(''); };
+$('home').onclick = () => { if (place === 'home') respawn(); else travel('home'); showPanel(''); };
 $('menu').onclick = () => stop();
 let sound = true;
 $('soundBtn').onclick = () => { sound = !sound; setSound(sound); $('soundBtn').textContent = sound ? 'Sound on' : 'Sound off'; };
@@ -463,7 +532,7 @@ function update(dt) {
   const wet = world.get(Math.floor(player.x), Math.floor(player.y + .4), Math.floor(player.z)) === BLOCK.WATER;
   if (flying) vy = ((jump ? 1 : 0) - (downHeld || keys.has('ShiftLeft') || keys.has('ShiftRight') ? 1 : 0)) * 7;
   else if (wet) vy = jump ? 3.5 : Math.max(-2.5, vy - 10 * dt);
-  else vy = Math.max(-28, vy - 24 * dt);
+  else vy = Math.max(-28, vy - (place === 'moon' ? 9 : 24) * dt);
   const grounded = !flying && move(world, { ...player }, 0, -.05, 0).grounded;
   if (grounded && jump && !wet) vy = 7.8;
   const flat = move(world, player, dx, 0, dz);
@@ -475,7 +544,10 @@ function update(dt) {
   const fall = move(world, player, 0, vy * dt, 0);
   if ((fall.grounded && vy < 0) || (fall.ceiling && vy > 0)) vy = 0;
   player.y = Math.min(player.y, SY + 8);
-  if (player.y < 0) goHome();
+  if (player.y < 0) respawn();
+  // lava never hurts: it throws you back up into the air
+  if (world.get(Math.floor(player.x), Math.floor(player.y + .2), Math.floor(player.z)) === BLOCK.LAVA) { vy = 12; play('place'); toast('Boing! Hot lava!', 900); }
+  if (moveSea(sea, world, Date.now(), dt, player, !flying)) { respawn(); play('treasure'); toast('SPLASH! A shark bumped you back to the beach.', 3000); }
 
   const walking = !flying && grounded && (dx || dz);
   if (walking) stride += dt * 9;
@@ -487,23 +559,33 @@ function update(dt) {
   highlight.visible = !!seen && !document.body.classList.contains('touching');
   if (seen) highlight.position.set(seen.x + .5, seen.y + .5, seen.z + .5);
 
-  if (!farSent && !done(progress, MISSIONS.find(m => m.id === 'far')) && Math.hypot(player.x - FAR.x, player.z - FAR.z) < FAR.r * .75 && player.y > WATER_LEVEL) {
+  if (place === 'home' && !farSent && !done(progress, MISSIONS.find(m => m.id === 'far')) && Math.hypot(player.x - FAR.x, player.z - FAR.z) < FAR.r * .75 && player.y > WATER_LEVEL) {
     farSent = true;
     if (role === 'guest') net.send({ t: 'event', id: 'far' }); else award('far');
   }
+  const under = world.get(Math.floor(camera.position.x), Math.floor(camera.position.y), Math.floor(camera.position.z)) === BLOCK.WATER && camera.position.y < WATER_LEVEL + .85;
+  if (under !== underwater) {
+    underwater = under;
+    scene.fog.color.set(under ? '#1d6fb8' : PLACES[place].fog); scene.fog.near = under ? 2 : 50; scene.fog.far = under ? 34 : 120;
+    scene.background.set(under ? '#1d6fb8' : PLACES[place].sky);
+  }
+  const gate = portals.spots.find(p => inPortal(p, player));
+  if (!gate) armed = true;
+  else if (armed) travel(gate.to);
   if (partner) {
     const m = partner.mesh, t = partner.target, k = Math.min(1, dt * 12);
     m.position.lerp(new THREE.Vector3(t.x, t.y, t.z), k);
     m.rotation.y = t.yaw + Math.PI;
+    m.visible = t.w === place;
     const away = Math.hypot(player.x - world.spawn.x, player.z - world.spawn.z) > 8;
-    if (role === 'host' && away && !done(progress, MISSIONS.find(x => x.id === 'together')) && Math.hypot(player.x - t.x, player.y - t.y, player.z - t.z) < 2.5) award('together');
+    if (role === 'host' && m.visible && away && !done(progress, MISSIONS.find(x => x.id === 'together')) && Math.hypot(player.x - t.x, player.y - t.y, player.z - t.z) < 2.5) award('together');
   }
 }
 // positions are sent on a timer, so the other player still sees you if this window is behind another
 setInterval(() => {
   if (playing && net && performance.now() - lastSent > 80) {
     lastSent = performance.now();
-    net.send({ t: 'pos', x: player.x, y: player.y, z: player.z, yaw: player.yaw, look });
+    net.send({ t: 'pos', w: place, x: player.x, y: player.y, z: player.z, yaw: player.yaw, look });
   }
 }, 100);
 
@@ -512,7 +594,9 @@ function frame(now) {
   const dt = Math.min(.05, (now - last) / 1000);
   last = now;
   if (world) {
-    moveAnimals(animals, world, Date.now(), playing ? player : null);
+    if (place === 'critter') moveCritters(animals, world, Date.now()); else moveAnimals(animals, world, Date.now(), playing ? player : null);
+    portals.update(now);
+    if (!playing) moveSea(sea, world, Date.now(), .016, player, false);
     const step = Math.min(.05, (now - (frame.before || now)) / 1000);
     frame.before = now;
     sky.update(now);
@@ -529,7 +613,7 @@ function frame(now) {
   }
   requestAnimationFrame(frame);
 }
-loadWorld(store.get(SAVE)?.seed ?? 2024, store.get(SAVE)?.edits ?? []);
+loadWorld(store.get(SAVE)?.seed ?? 2024, store.get(SAVE)?.edits ?? [], store.get(SAVE)?.places);
 requestAnimationFrame(frame);
 
-window.pebble = { state: () => ({ role, playing, player: { ...player }, progress: { ...progress }, partner: partner && { ...partner.target }, code, edits: world.edits().length }), act, change, goHome, teleport: (x, y, z) => Object.assign(player, { x, y, z }), get world() { return world; } };
+window.pebble = { travel, state: () => ({ place, found: found.size, role, playing, player: { ...player }, progress: { ...progress }, partner: partner && { ...partner.target }, code, edits: world.edits().length }), act, change, goHome: respawn, teleport: (x, y, z) => Object.assign(player, { x, y, z }), get world() { return world; }, get creatures() { return animals.map(a => ({ id: a.id, name: a.name, x: a.mesh.position.x, y: a.mesh.position.y, z: a.mesh.position.z })); } };

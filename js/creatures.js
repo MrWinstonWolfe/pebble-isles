@@ -111,7 +111,7 @@ function makeAnimal(a) {
   return g;
 }
 
-function heart() {
+export function heart() {
   const c = document.createElement('canvas');
   c.width = c.height = 64;
   const g = c.getContext('2d');

@@ -1,11 +1,12 @@
 import { BLOCK, BLOCK_COUNT } from './world.js';
 
-const S = 16, COLS = 8, ROWS = 4;
+const S = 16, COLS = 8, ROWS = 5;
 const BASE = { 1: '#5fae3f', 2: '#866043', 3: '#82848a', 4: '#dfcf8e', 5: '#6f5030', 6: '#35792c', 7: '#b88a4f', 8: '#4a4a52',
   9: '#82848a', 10: '#a86b2b', 11: '#cdefff', 12: '#a4503c', 13: '#c93c3c', 14: '#3a6fc8', 15: '#e8c22c', 16: '#ffffff', 17: '#f4d06a',
-  18: '#3a7fd8', 19: '#f1f6fc', 20: '#ff6fa5', 21: '#82848a', 22: '#82848a', 23: '#d8303a', 24: '#f28a1e', 25: '#4f9a35' };
+  18: '#3a7fd8', 19: '#f1f6fc', 20: '#ff6fa5', 21: '#82848a', 22: '#82848a', 23: '#d8303a', 24: '#f28a1e', 25: '#4f9a35',
+  26: '#f2621a', 27: '#ff9fce', 28: '#9fe8c6', 29: '#fbf3f3', 30: '#b9bcc6', 31: '#3b3840', 32: '#ff6f7d', 33: '#8a5436' };
 export const NAMES = { 1: 'Grass', 2: 'Dirt', 3: 'Stone', 4: 'Sand', 5: 'Log', 6: 'Leaves', 7: 'Plank', 9: 'Gold', 11: 'Glass', 12: 'Brick',
-  13: 'Red wool', 14: 'Blue wool', 15: 'Yellow wool', 16: 'Rainbow', 17: 'Glow', 19: 'Snow' };
+  13: 'Red wool', 14: 'Blue wool', 15: 'Yellow wool', 16: 'Rainbow', 17: 'Glow', 19: 'Snow', 27: 'Pink candy', 28: 'Mint candy', 29: 'Candy cane', 30: 'Moon rock', 31: 'Black rock', 32: 'Coral', 33: 'Chocolate' };
 // tile numbers: one per block, plus grass side and log top
 const GRASS_SIDE = BLOCK_COUNT, LOG_TOP = BLOCK_COUNT + 1;
 const ORES = { [BLOCK.GOLD]: ['#f7c51c', '#fff2a8'], [BLOCK.EMERALD]: ['#17c45a', '#b9ffd2'], [BLOCK.DIAMOND]: ['#37d8e0', '#e4ffff'] };
@@ -48,6 +49,11 @@ function drawTile(g, tile) {
   if (b === BLOCK.GLASS) { g.clearRect(1, 1, 14, 14); px(3, 3, '#fff', 1, 4); px(4, 3, '#fff', 3, 1); px(11, 11, '#fff', 2, 2); }
   if (b === BLOCK.RAINBOW) ['#e5484d', '#f5852a', '#f2cc33', '#4cb85a', '#3d9be0', '#8b5fd6'].forEach((c, i) => px(0, Math.round(i * S / 6), c, S, 3));
   if (b === BLOCK.GLOW) { px(4, 4, '#fff3c0', 8, 8); px(6, 6, '#ffffff', 4, 4); }
+  if (b === BLOCK.LAVA) for (let i = 0; i < 16; i++) px(Math.floor(rand() * 13), Math.floor(rand() * 14), rand() < .5 ? '#ffc62e' : '#c22d10', 3, 2);
+  if (b === BLOCK.CANDY || b === BLOCK.MINT) for (let i = 0; i < 9; i++) px(Math.floor(rand() * 14), Math.floor(rand() * 15), ['#fff', '#ffe14d', '#3d9be0', '#e5484d'][i % 4], 2, 1);
+  if (b === BLOCK.CANE) for (let x = 0; x < S; x++) for (let y = 0; y < S; y++) if ((x + y) % 8 < 3) px(x, y, '#e5484d');
+  if (b === BLOCK.MOONROCK) for (const [x, y] of [[2, 2], [10, 4], [5, 10], [12, 12]]) { px(x, y, 'rgba(0,0,0,.25)', 3, 3); px(x + 1, y + 3, 'rgba(255,255,255,.3)', 2, 1); }
+  if (b === BLOCK.CHOC) { for (let y = 7; y < S; y += 8) px(0, y, line, S, 1); for (let x = 7; x < S; x += 8) px(x, 0, line, 1, S); }
   if (tile === GRASS_SIDE) {
     for (let x = 0; x < S; x++) { const h = 3 + Math.floor(rand() * 3); px(x, 0, BASE[1], 1, h); if (rand() < .4) px(x, 1, '#4f9a35'); px(x, h, 'rgba(0,0,0,.2)'); }
   }

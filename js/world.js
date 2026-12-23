@@ -2,10 +2,11 @@ export const SX = 96, SY = 40, SZ = 96, WATER_LEVEL = 8;
 
 export const BLOCK = { AIR: 0, GRASS: 1, DIRT: 2, STONE: 3, SAND: 4, WOOD: 5, LEAVES: 6, PLANK: 7, BEDROCK: 8,
   GOLD: 9, CHEST: 10, GLASS: 11, BRICK: 12, RED: 13, BLUE: 14, YELLOW: 15, RAINBOW: 16, GLOW: 17, WATER: 18, SNOW: 19, FLOWER: 20,
-  EMERALD: 21, DIAMOND: 22, APPLE: 23, ORANGE: 24, TUFT: 25 };
-export const BLOCK_COUNT = 26;
+  EMERALD: 21, DIAMOND: 22, APPLE: 23, ORANGE: 24, TUFT: 25,
+  LAVA: 26, CANDY: 27, MINT: 28, CANE: 29, MOONROCK: 30, BASALT: 31, CORAL: 32, CHOC: 33 };
+export const BLOCK_COUNT = 34;
 
-const SOFT = new Set([BLOCK.AIR, BLOCK.WATER, BLOCK.FLOWER, BLOCK.APPLE, BLOCK.ORANGE, BLOCK.TUFT]);
+const SOFT = new Set([BLOCK.AIR, BLOCK.WATER, BLOCK.FLOWER, BLOCK.APPLE, BLOCK.ORANGE, BLOCK.TUFT, BLOCK.LAVA]);
 export const walkThrough = b => SOFT.has(b);
 
 function rng(seed) {
@@ -33,11 +34,14 @@ function noise2(seed) {
 export const HOME = { x: 34, z: 48, r: 31 }, FAR = { x: 80, z: 48, r: 14 };
 
 export class World {
-  constructor(seed, edits = []) {
+  constructor(seed, edits = [], place = 'home') {
     this.seed = seed >>> 0;
+    this.place = place;
+    this.extraIsles = place === 'home' ? [FAR] : [];
     this.data = new Uint8Array(SX * SY * SZ);
     this.changed = new Map();
-    this.generate();
+    if (place === 'home') this.generate(); else generatePlace(this);
+    this.pristine = this.data.slice(); // portals stand on the untouched ground
     for (const [i, b] of edits) {
       if (Number.isInteger(i) && i >= SX * SZ && i < this.data.length && Number.isInteger(b) && b >= 0 && b < BLOCK_COUNT) {
         this.data[i] = b; this.changed.set(i, b);
@@ -59,6 +63,15 @@ export class World {
   }
   edits() { return [...this.changed]; }
   top(x, z) { for (let y = SY - 1; y >= 0; y--) if (this.solid(x, y, z)) return y; return 0; }
+
+  // highest natural ground, ignoring trees and anything built since
+  ground(x, z) {
+    for (let y = SY - 1; y > 0; y--) {
+      const b = this.pristine[this.index(x, y, z)];
+      if (!walkThrough(b) && b !== BLOCK.WOOD && b !== BLOCK.LEAVES && b !== BLOCK.CHEST && b !== BLOCK.CANE && b !== BLOCK.CANDY) return y;
+    }
+    return 0;
+  }
 
   generate() {
     const rand = rng(this.seed), n = noise2(this.seed);
@@ -163,4 +176,87 @@ export class World {
     }
     this.spawn = { x: sx + 0.5, y: floor + 1, z: sz + 0.5 };
   }
+}
+
+// The other places: one island each, with a flat middle for the start and the portals.
+const SHAPES = {
+  shark: { r: 24, sea: 2, liquid: BLOCK.WATER, flat: 10, top: BLOCK.SAND, under: BLOCK.SAND },
+  critter: { r: 36, sea: 4, liquid: BLOCK.WATER, flat: 11, top: BLOCK.GRASS, under: BLOCK.DIRT, hills: 7 },
+  portal: { r: 30, sea: 4, liquid: BLOCK.WATER, flat: 11, top: BLOCK.STONE, under: BLOCK.STONE, hills: 0 },
+  candy: { r: 36, sea: 4, liquid: BLOCK.WATER, flat: 11, top: BLOCK.CANDY, under: BLOCK.CHOC, hills: 6 },
+  moon: { r: 200, sea: 4, liquid: 0, flat: 11, top: BLOCK.MOONROCK, under: BLOCK.MOONROCK, hills: 3 },
+  lava: { r: 34, sea: 4, liquid: BLOCK.LAVA, flat: 11, top: BLOCK.BASALT, under: BLOCK.BASALT, hills: 4 },
+};
+const LEVEL = WATER_LEVEL + 2; // height of the flat middle
+
+function generatePlace(w) {
+  const place = w.place, shape = SHAPES[place];
+  const rand = rng(w.seed + place.length * 1009 + place.charCodeAt(0)), n = noise2(w.seed ^ place.charCodeAt(1));
+  const cx = 48, cz = 48;
+  const put = (x, y, z, b) => { if (w.inside(x, y, z) && y > 0) w.data[w.index(x, y, z)] = b; };
+  for (let x = 0; x < SX; x++) for (let z = 0; z < SZ; z++) {
+    const d = Math.hypot(x - cx, z - cz);
+    let h = shape.sea;
+    if (d < shape.r) {
+      // a gentle beach: about one block up for each block inland
+      const rise = Math.min(1, (shape.r - d) / (LEVEL - shape.sea + 1));
+      const bumps = d > shape.flat + 2 ? Math.round(n(x / 8, z / 8) * (shape.hills || 0) * Math.min(1, (d - shape.flat - 2) / 6)) : 0;
+      h = shape.sea + Math.round(rise * (LEVEL - shape.sea)) + (rise === 1 ? bumps : 0);
+    }
+    w.data[w.index(x, 0, z)] = BLOCK.BEDROCK;
+    for (let y = 1; y <= Math.max(h, shape.liquid ? WATER_LEVEL : 0); y++)
+      put(x, y, z, y > h ? shape.liquid : y === h ? (h <= WATER_LEVEL + 1 && shape.liquid === BLOCK.WATER ? BLOCK.SAND : shape.top) : y > h - 4 ? shape.under : BLOCK.STONE);
+  }
+  // a random spot away from the middle
+  const pick = (min, max) => {
+    const a = rand() * Math.PI * 2, d = min + rand() * (max - min);
+    return [Math.round(cx + Math.cos(a) * d), Math.round(cz + Math.sin(a) * d)];
+  };
+  const tower = (x, z, height, b, cap) => {
+    const y = w.top(x, z);
+    for (let i = 1; i <= height; i++) put(x, y + i, z, b);
+    if (cap) put(x, y + height + 1, z, cap);
+    return y + height;
+  };
+  const ball = (x, y, z, r, b) => {
+    for (let dx = -r; dx <= r; dx++) for (let dy = -r; dy <= r; dy++) for (let dz = -r; dz <= r; dz++)
+      if (dx * dx + dy * dy + dz * dz <= r * r + 1 && w.get(x + dx, y + dy, z + dz) === BLOCK.AIR) put(x + dx, y + dy, z + dz, b);
+  };
+  const chests = count => { for (let i = 0; i < count; i++) { const [x, z] = pick(13, Math.min(shape.r - 6, 30)), y = w.top(x, z); if (y > WATER_LEVEL + 1) put(x, y + 1, z, BLOCK.CHEST); } };
+
+  if (place === 'shark') {
+    for (let i = 0; i < 260; i++) { const [x, z] = pick(26, 46); if (w.get(x, 3, z) === BLOCK.WATER) tower(x, z, 1 + Math.floor(rand() * 2), rand() < .7 ? BLOCK.CORAL : BLOCK.LEAVES); }
+    for (let i = 0; i < 6; i++) { const [x, z] = pick(13, 16), y = tower(x, z, 4, BLOCK.WOOD); ball(x, y + 1, z, 2, BLOCK.LEAVES); }
+  } else if (place === 'critter') {
+    for (let i = 0; i < 38; i++) { const [x, z] = pick(14, 30), y = tower(x, z, 3, BLOCK.WOOD); ball(x, y + 1, z, 2, BLOCK.LEAVES); }
+    for (let i = 0; i < 260; i++) { const [x, z] = pick(3, 30), y = w.top(x, z); if (w.get(x, y, z) === BLOCK.GRASS && w.get(x, y + 1, z) === BLOCK.AIR) put(x, y + 1, z, i % 3 ? BLOCK.TUFT : BLOCK.FLOWER); }
+  } else if (place === 'portal') {
+    // a ring of stone pillars with lamps, and a rainbow tower behind the start
+    for (let i = 0; i < 16; i++) { const a = i * Math.PI / 8; tower(Math.round(cx + Math.cos(a) * 18), Math.round(cz + Math.sin(a) * 18), 6, BLOCK.BRICK, BLOCK.GLOW); }
+    for (let dx = -2; dx <= 2; dx++) for (let dz = -2; dz <= 2; dz++) if (Math.abs(dx) === 2 || Math.abs(dz) === 2) tower(cx - 15 + dx, cz + dz, 14, BLOCK.RAINBOW);
+    ball(cx - 15, LEVEL + 17, cz, 2, BLOCK.GLOW);
+  } else if (place === 'candy') {
+    for (let i = 0; i < 30; i++) { const [x, z] = pick(14, 30), y = tower(x, z, 4, BLOCK.CANE); ball(x, y + 2, z, 2, [BLOCK.CANDY, BLOCK.MINT, BLOCK.CHOC, BLOCK.RAINBOW][i % 4]); }
+    for (let i = 0; i < 90; i++) { const [x, z] = pick(12, 30), y = w.top(x, z); if (y > WATER_LEVEL + 1 && w.get(x, y, z) === BLOCK.CANDY) put(x, y, z, BLOCK.MINT); }
+  } else if (place === 'moon') {
+    for (let i = 0; i < 16; i++) {
+      const [x, z] = pick(20, 44), r = 3 + Math.floor(rand() * 3);
+      for (let dx = -r; dx <= r; dx++) for (let dz = -r; dz <= r; dz++) if (Math.hypot(dx, dz) <= r && w.inside(x + dx, 1, z + dz))
+        for (let y = w.top(x + dx, z + dz), k = 0; k < Math.round((1 - Math.hypot(dx, dz) / (r + 1)) * 3); k++, y--) put(x + dx, y, z + dz, BLOCK.AIR);
+    }
+    for (let i = 0; i < 12; i++) { const [x, z] = pick(14, 40); tower(x, z, 1 + Math.floor(rand() * 2), BLOCK.MOONROCK, i % 2 ? BLOCK.GLOW : 0); }
+    // stars far overhead
+    for (let i = 0; i < 90; i++) put(Math.floor(rand() * SX), SY - 1, Math.floor(rand() * SZ), BLOCK.GLOW);
+  } else if (place === 'lava') {
+    // the volcano, with lava in its mouth
+    for (let dx = -10; dx <= 10; dx++) for (let dz = -10; dz <= 10; dz++) {
+      const d = Math.hypot(dx, dz), x = cx - 21 + dx, z = cz + dz;
+      if (d > 10) continue;
+      const h = d < 3 ? 22 : Math.round(LEVEL + (10 - d) * 2.2);
+      for (let y = w.top(x, z) + 1; y <= h; y++) put(x, y, z, d < 3 && y > 19 ? BLOCK.LAVA : BLOCK.BASALT);
+    }
+    for (let i = 0; i < 24; i++) { const [x, z] = pick(13, 28), y = w.top(x, z); if (y > WATER_LEVEL) tower(x, z, 1 + Math.floor(rand() * 4), BLOCK.BASALT, i % 3 ? 0 : BLOCK.GLOW); }
+  }
+  chests(3);
+  w.spawn = { x: cx + .5, y: LEVEL + 1, z: cz + .5 };
 }

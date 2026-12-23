@@ -42,7 +42,7 @@ export function raycast(w, o, d, max) {
   let tx = next(o.x, x, sx, d.x), ty = next(o.y, y, sy, d.y), tz = next(o.z, z, sz, d.z);
   while (t <= max) {
     const b = w.get(x, y, z);
-    if (b !== 0 && b !== 18) return { x, y, z, b, place, t };
+    if (b !== 0 && b !== 18 && b !== 26) return { x, y, z, b, place, t };
     place = { x, y, z };
     if (tx < ty && tx < tz) { x += sx; t = tx; tx += 1 / Math.abs(d.x); }
     else if (ty < tz) { y += sy; t = ty; ty += 1 / Math.abs(d.y); }

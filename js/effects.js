@@ -23,7 +23,7 @@ export function makeSky(scene) {
     c.position.set((i * 37) % 170 - 35, 41 + i % 3 * 1.5, (i * 53) % 140 - 22);
     c.userData.x = c.position.x; clouds.push(c); scene.add(c);
   }
-  return { update: now => clouds.forEach(c => c.position.x = ((c.userData.x + now / 1200 + 40) % 180) - 40) };
+  return { show: (cloudy, sunny) => { sun.visible = sunny; for (const c of clouds) c.visible = cloudy; }, update: now => clouds.forEach(c => c.position.x = ((c.userData.x + now / 1200 + 40) % 180) - 40) };
 }
 
 // Little bits that fly off a block when it is dug.
