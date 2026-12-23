@@ -46,5 +46,8 @@ body.touching #pad { display: grid; grid-template-columns: 90px 90px; gap: 8px; 
 #fly { grid-column: 2; grid-row: 1; }
 #down { grid-column: 1; grid-row: 2; }
 #jump { grid-column: 2; grid-row: 2; }
+#getout { position: fixed; left: 50%; bottom: 128px; transform: translateX(-50%); background: #a5521f; }
+#panel button.pet { display: inline-block; margin: 4px; font-size: 15px; background: rgba(0,0,0,.35); }
+#panel button.pet.on { border-color: #ffe14d; background: #2f6b4f; }
 #hint { position: fixed; bottom: 72px; left: 50%; transform: translateX(-50%); font-size: 14px; text-shadow: 0 1px 3px #000; white-space: nowrap; pointer-events: none; }
 body.touching #hint { display: none; }

@@ -9,6 +9,16 @@ export const PLACES = {
   candy: { name: 'Candy World', colour: '#ff7ab8', sky: '#ffd3ea', fog: '#ffe6f3', sea: '#f58cc4' },
   moon: { name: 'Moon World', colour: '#d8dbe6', sky: '#0b0d22', fog: '#141732', sea: null },
   lava: { name: 'Volcano World', colour: '#ff6a2a', sky: '#4a2430', fog: '#7a3a32', sea: '#ff6a1a' },
+  dino: { name: 'Dino Island', colour: '#7a9a2a', sky: '#bfe8d8', fog: '#d8f0e4', sea: '#2f9aa0', hello: 'Dino Island! Mind the big feet.' },
+  snow: { name: 'Bunny Snowland', colour: '#bfe8ff', sky: '#cfdcec', fog: '#e6eef8', sea: '#5a90c8', hello: 'Bunny Snowland! So many bunnies.' },
+  princess: { name: 'Princess Island', colour: '#f59ad0', sky: '#e8d4ff', fog: '#f6e8ff', sea: '#7aa8f0', hello: 'Princess Island! Visit the castle.' },
+  farm: { name: 'Farm Island', colour: '#d8b23a', sky: '#9fd8ff', fog: '#d4efff', sea: '#3f8fe0', hello: 'Farm Island! Say hello to the animals.' },
+  food: { name: 'Food Island', colour: '#ff9a3c', sky: '#ffe0c0', fog: '#fff0e0', sea: '#c86a4a', hello: 'Food Island! Everything looks tasty.' },
+  laser: { name: 'Laser Island', colour: '#38ffb0', sky: '#090a1c', fog: '#141030', sea: '#1a1650', hello: 'Laser Island! Jump over the beams.' },
+  giant: { name: 'Tiny Island', colour: '#b0e838', sky: '#a8e0ff', fog: '#d4f0ff', sea: '#3f8fe0', hello: 'Tiny Island! You have shrunk!' },
+  dragon: { name: 'Dragon Island', colour: '#d8303a', sky: '#f2b88a', fog: '#f8d8c0', sea: '#3a6a9a', hello: 'Dragon Island! Look up!' },
+  rainbow: { name: 'Rainbow Island', colour: '#ff5ad8', sky: '#b8ecff', fog: '#e0f6ff', sea: '#40b8e0', hello: 'Rainbow Island!' },
+  car: { name: 'Car Island', colour: '#e5484d', sky: '#9fd0ff', fog: '#d0e8ff', sea: '#3f8fe0', hello: 'Car Island! Tap a car to drive it.' },
 };
 export const PLACE_IDS = Object.keys(PLACES);
 
@@ -36,38 +46,32 @@ export function walkable(w, sx, sz) {
   return seen;
 }
 
-// The home islands are hilly, so their arches go in open, level spots a child can walk to.
-function openSpots(w, names, cx, cz, floor, near) {
+// Arches go in a wide ring of open, level spots a child can walk to, so nothing built is in the way.
+function openSpots(w, names, cx, cz, floor, ring) {
   const cells = [...walkable(w, Math.floor(cx), Math.floor(cz))].map(k => k.split(',').map(Number));
   const rank = ([x, y, z]) => {
     const d = Math.hypot(x + .5 - cx, z + .5 - cz);
-    if (d < near) return Infinity;
+    if (d < 3) return Infinity;
     let rough = 0; // how much of the 3 by 3 around it is uneven or in the way
     for (let dx = -1; dx <= 1; dx++) for (let dz = -1; dz <= 1; dz++)
       if (!solidAt(w, x + dx, y - 1, z + dz) || [0, 1, 2].some(h => solidAt(w, x + dx, y + h, z + dz))) rough++;
-    return d + Math.abs(y - floor) * 2 + rough * 3;
+    return Math.abs(d - ring) + Math.abs(y - floor) * 2 + rough * 3;
   };
   const best = cells.map(c => [rank(c), c]).filter(c => c[0] < Infinity).sort((a, b) => a[0] - b[0]);
-  const out = [];
-  for (const gap of [4, 3]) for (const [, [x, y, z]] of best) {
-    if (out.length === names.length) return out;
-    if (out.some(p => Math.hypot(p.x - x - .5, p.z - z - .5) < gap)) continue;
-    out.push({ to: names[out.length], x: x + .5, y, z: z + .5, angle: Math.atan2(z + .5 - cz, x + .5 - cx) });
+  const found = [];
+  for (const gap of [4, 3, 2.2]) for (const [, [x, y, z]] of best) {
+    if (found.length === names.length) break;
+    if (found.some(p => Math.hypot(p.x - x - .5, p.z - z - .5) < gap)) continue;
+    found.push({ x: x + .5, y, z: z + .5, angle: Math.atan2(z + .5 - cz, x + .5 - cx) });
   }
-  return out;
+  // named in order round the ring
+  return found.sort((a, b) => a.angle - b.angle).map((p, i) => ({ to: names[i], ...p }));
 }
 
-// Arches stand in a curve in front of the start, and in a ring on the second home island.
 export function portalSpots(world) {
   const here = PLACE_IDS.filter(p => p !== world.place), s = world.spawn;
-  const spot = (to, cx, cz, angle, r) => {
-    const x = Math.floor(cx + Math.cos(angle) * r) + .5, z = Math.floor(cz + Math.sin(angle) * r) + .5;
-    // angle is kept so the arch can face the middle of its curve
-    return { to, x, z, y: world.ground(Math.floor(x), Math.floor(z)) + 1, angle };
-  };
-  if (world.place !== 'home') return here.map((to, i) => spot(to, s.x, s.z, (i - (here.length - 1) / 2) * Math.PI / 6, 7));
-  const out = openSpots(world, here, s.x, s.z, s.y, 4);
-  for (const isle of world.extraIsles) out.push(...openSpots(world, here, isle.x, isle.z, world.ground(isle.x, isle.z) + 1, 2));
+  const out = openSpots(world, here, s.x, s.z, s.y, 11);
+  for (const isle of world.extraIsles) out.push(...openSpots(world, here, isle.x, isle.z, world.ground(isle.x, isle.z) + 1, 9));
   return out;
 }
 

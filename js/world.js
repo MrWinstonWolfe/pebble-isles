@@ -1,10 +1,13 @@
+import { BUILDS } from './builds.js';
+
 export const SX = 96, SY = 40, SZ = 96, WATER_LEVEL = 8;
 
 export const BLOCK = { AIR: 0, GRASS: 1, DIRT: 2, STONE: 3, SAND: 4, WOOD: 5, LEAVES: 6, PLANK: 7, BEDROCK: 8,
   GOLD: 9, CHEST: 10, GLASS: 11, BRICK: 12, RED: 13, BLUE: 14, YELLOW: 15, RAINBOW: 16, GLOW: 17, WATER: 18, SNOW: 19, FLOWER: 20,
   EMERALD: 21, DIAMOND: 22, APPLE: 23, ORANGE: 24, TUFT: 25,
-  LAVA: 26, CANDY: 27, MINT: 28, CANE: 29, MOONROCK: 30, BASALT: 31, CORAL: 32, CHOC: 33 };
-export const BLOCK_COUNT = 34;
+  LAVA: 26, CANDY: 27, MINT: 28, CANE: 29, MOONROCK: 30, BASALT: 31, CORAL: 32, CHOC: 33,
+  ORANGEW: 34, GREENW: 35, PURPLEW: 36 };
+export const BLOCK_COUNT = 37;
 
 const SOFT = new Set([BLOCK.AIR, BLOCK.WATER, BLOCK.FLOWER, BLOCK.APPLE, BLOCK.ORANGE, BLOCK.TUFT, BLOCK.LAVA]);
 export const walkThrough = b => SOFT.has(b);
@@ -186,6 +189,11 @@ const SHAPES = {
   candy: { r: 36, sea: 4, liquid: BLOCK.WATER, flat: 11, top: BLOCK.CANDY, under: BLOCK.CHOC, hills: 6 },
   moon: { r: 200, sea: 4, liquid: 0, flat: 11, top: BLOCK.MOONROCK, under: BLOCK.MOONROCK, hills: 3 },
   lava: { r: 34, sea: 4, liquid: BLOCK.LAVA, flat: 11, top: BLOCK.BASALT, under: BLOCK.BASALT, hills: 4 },
+  ...Object.fromEntries(Object.entries({
+    dino: [BLOCK.GRASS, BLOCK.DIRT, 4], snow: [BLOCK.SNOW, BLOCK.DIRT, 3], princess: [BLOCK.GRASS, BLOCK.DIRT, 0],
+    farm: [BLOCK.GRASS, BLOCK.DIRT, 0], food: [BLOCK.GRASS, BLOCK.DIRT, 0], laser: [BLOCK.BASALT, BLOCK.BASALT, 0],
+    giant: [BLOCK.GRASS, BLOCK.DIRT, 0], dragon: [BLOCK.GRASS, BLOCK.DIRT, 3], rainbow: [BLOCK.GRASS, BLOCK.DIRT, 0], car: [BLOCK.GRASS, BLOCK.DIRT, 0],
+  }).map(([place, [top, under, hills]]) => [place, { r: 38, sea: 4, liquid: BLOCK.WATER, flat: 29, top, under, hills, built: true }])),
 };
 const LEVEL = WATER_LEVEL + 2; // height of the flat middle
 
@@ -256,6 +264,13 @@ function generatePlace(w) {
       for (let y = w.top(x, z) + 1; y <= h; y++) put(x, y, z, d < 3 && y > 19 ? BLOCK.LAVA : BLOCK.BASALT);
     }
     for (let i = 0; i < 24; i++) { const [x, z] = pick(13, 28), y = w.top(x, z); if (y > WATER_LEVEL) tower(x, z, 1 + Math.floor(rand() * 4), BLOCK.BASALT, i % 3 ? 0 : BLOCK.GLOW); }
+  }
+  if (shape.built) {
+    const box = (x0, y0, z0, x1, y1, z1, b, onlyAir) => {
+      for (let x = x0; x <= x1; x++) for (let y = y0; y <= y1; y++) for (let z = z0; z <= z1; z++) if (!onlyAir || w.get(x, y, z) === BLOCK.AIR) put(x, y, z, b);
+    };
+    const plant = (x, z, b) => { const y = w.top(x, z); if (w.get(x, y, z) === BLOCK.GRASS && w.get(x, y + 1, z) === BLOCK.AIR) put(x, y + 1, z, b); };
+    BUILDS[place]({ put, box, ball, tower, pick, plant, top: (x, z) => w.top(x, z), level: LEVEL, sea: WATER_LEVEL });
   }
   chests(3);
   w.spawn = { x: cx + .5, y: LEVEL + 1, z: cz + .5 };

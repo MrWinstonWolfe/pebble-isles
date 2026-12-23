@@ -47,11 +47,13 @@ export function spawnCritters(world, scene) {
   });
 }
 
-export function moveCritters(list, world, now) {
+export function moveCritters(list, world, now, eye) {
   const t = (now % 1e7) / 1000;
   for (const c of list) {
     const s = t * .2 + c.phase;
-    const x = c.home.x + Math.sin(s) * 1.5, z = c.home.z + Math.cos(s * .7) * 1.5;
+    const r = c.range || 1.5;
+    const x = c.home.x + Math.sin(s) * r, z = c.home.z + Math.cos(s * .7) * r;
+    c.mesh.visible = !eye || Math.hypot(x - eye.x, z - eye.z) < 48; // saves work on tablets
     let y = world.top(Math.floor(x), Math.floor(z)) + 1;
     if (Math.abs(y - c.home.y) > 3) y = c.home.y;
     const lift = c.gait === 'float' ? .4 + Math.sin(t * 2 + c.phase) * .2 : c.gait === 'hop' ? Math.abs(Math.sin(t * 4 + c.phase)) * .35 : Math.abs(Math.sin(t * 5 + c.phase)) * .05;

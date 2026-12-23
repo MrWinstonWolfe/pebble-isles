@@ -1,0 +1,238 @@
+// Who lives on the newer islands, plus pets, cars, lasers and falling snow. All designed for this game.
+import * as THREE from '../vendor/three.module.js';
+import { makeAnimal, ANIMALS, heart } from './creatures.js';
+
+const flat = color => new THREE.MeshBasicMaterial({ color });
+function box(g, w, h, d, color, x, y, z) {
+  const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), flat(color));
+  m.position.set(x, y, z);
+  g.add(m);
+  return m;
+}
+const eyes = (g, x, y, z, s = .1) => { for (const side of [-1, 1]) box(g, s, s, .05, '#141418', side * x, y, z); };
+const legs = (g, color, xs, zs, h, t = .18) => { for (const x of xs) for (const z of zs) box(g, t, h, t, color, x, h / 2, z); };
+const animal = name => ANIMALS.find(a => a.name === name);
+const beast = (name, extra = {}) => { const a = { ...animal(name), ...extra }; const g = new THREE.Group(); g.add(makeAnimal(a)); return g; };
+
+function longneck(body = '#6fae5a') {
+  const g = new THREE.Group();
+  legs(g, '#4f8a40', [-.3, .3], [-.45, .45], .6, .26);
+  box(g, .9, .65, 1.4, body, 0, .9, 0);
+  box(g, .28, 1.3, .3, body, 0, 1.7, .72);
+  box(g, .36, .3, .55, body, 0, 2.45, .85);
+  box(g, .22, .22, 1.1, body, 0, .9, -1.15);
+  eyes(g, .19, 2.52, 1.05);
+  return g;
+}
+function threehorn() {
+  const g = new THREE.Group(), body = '#c9853a';
+  legs(g, '#9a6228', [-.3, .3], [-.4, .4], .4, .24);
+  box(g, .85, .65, 1.3, body, 0, .72, 0);
+  box(g, .9, .8, .14, '#e8b062', 0, 1.05, .68);
+  box(g, .55, .5, .55, body, 0, .82, .95);
+  for (const s of [-1, 1]) box(g, .09, .09, .5, '#f4ecd8', s * .18, 1.1, 1.3);
+  box(g, .1, .3, .1, '#f4ecd8', 0, 1.02, 1.2);
+  box(g, .2, .2, .7, body, 0, .7, -.95);
+  eyes(g, .2, .9, 1.23);
+  return g;
+}
+function chomper(body = '#8a5a9a') {
+  const g = new THREE.Group();
+  legs(g, body, [-.26, .26], [0], .65, .28);
+  box(g, .65, .7, 1.1, body, 0, .98, 0);
+  box(g, .6, .5, .8, body, 0, 1.6, .65);
+  box(g, .55, .12, .6, '#ffffff', 0, 1.34, .72);
+  box(g, .5, .14, .65, body, 0, 1.22, .7);
+  for (const s of [-1, 1]) box(g, .12, .28, .12, body, s * .34, 1, .5);
+  box(g, .3, .3, .9, body, 0, 1, -.95);
+  eyes(g, .2, 1.75, 1.06, .13);
+  return g;
+}
+function dragon(body, wing) {
+  const g = new THREE.Group();
+  legs(g, body, [-.22, .22], [-.3, .3], .25, .16);
+  box(g, .55, .45, 1, body, 0, .47, 0);
+  box(g, .36, .34, .5, body, 0, .85, .65);
+  box(g, .2, .4, .2, body, 0, .68, .48);
+  for (const s of [-1, 1]) box(g, .08, .22, .08, '#f4ecd8', s * .12, 1.12, .55);
+  box(g, .18, .18, .8, body, 0, .45, -.85);
+  box(g, .3, .06, .22, wing, 0, .5, -1.3);
+  eyes(g, .12, .9, .91);
+  const wings = [-1, 1].map(s => { const w = new THREE.Group(); w.position.set(s * .28, .65, 0); box(w, 1.1, .07, .6, wing, s * .55, 0, 0); g.add(w); return w; });
+  g.userData.wings = wings;
+  return g;
+}
+function unicorn(mane = '#ff7ab8') {
+  const g = beast('Horse', { body: '#ffffff', face: '#fff4fa', mane, tail: mane, size: 1.15 });
+  box(g, .09, .45, .09, '#ffd21f', 0, 1.82, .62);
+  return g;
+}
+function swan() {
+  const g = new THREE.Group();
+  box(g, .55, .35, .8, '#ffffff', 0, .3, 0); box(g, .14, .65, .14, '#ffffff', 0, .72, .34);
+  box(g, .22, .2, .26, '#ffffff', 0, 1.1, .38); box(g, .1, .08, .2, '#f59a1d', 0, 1.08, .58);
+  eyes(g, .12, 1.15, .45, .06);
+  return g;
+}
+function cupcake(icing) {
+  const g = new THREE.Group();
+  legs(g, '#6b4a30', [-.14, .14], [0], .2, .1);
+  box(g, .55, .4, .55, '#d8a25e', 0, .4, 0); box(g, .68, .2, .68, icing, 0, .7, 0); box(g, .42, .2, .42, icing, 0, .9, 0); box(g, .14, .14, .14, '#d8303a', 0, 1.07, 0);
+  eyes(g, .12, .45, .29);
+  return g;
+}
+function robot(colour) {
+  const g = new THREE.Group();
+  legs(g, '#8c93ad', [-.16, .16], [0], .3, .14);
+  box(g, .55, .55, .4, '#c8ccd8', 0, .58, 0); box(g, .42, .36, .36, '#c8ccd8', 0, 1.06, 0); box(g, .34, .12, .05, colour, 0, 1.09, .19);
+  box(g, .04, .22, .04, '#8c93ad', 0, 1.34, 0); box(g, .12, .12, .12, colour, 0, 1.48, 0);
+  return g;
+}
+
+// name, how to build it, gait, and how big it looks
+const RESIDENTS = {
+  dino: { count: 10, kinds: [['Longneck', () => longneck(), 'walk', 2], ['Three-horn', threehorn, 'walk', 1.6], ['Chomper', () => chomper(), 'walk', 1.7], ['Little longneck', () => longneck('#4fb0a0'), 'walk', 1]] },
+  snow: { count: 36, kinds: [['Snow bunny', () => beast('Bunny', { body: '#ffffff', face: '#ffffff', tail: '#f4f4f4' }), 'hop', 1], ['Brown bunny', () => beast('Bunny'), 'hop', 1], ['Grey bunny', () => beast('Bunny', { body: '#a9acb6', face: '#c4c7d0' }), 'hop', 1]] },
+  princess: { count: 10, kinds: [['Unicorn', () => unicorn(), 'walk', 1.2], ['Swan', swan, 'walk', 1], ['Lilac unicorn', () => unicorn('#a86be8'), 'walk', 1.2]] },
+  farm: { count: 24, kinds: ['Cow', 'Sheep', 'Chicken', 'Piglet', 'Horse', 'Duck'].map(n => [n, () => beast(n), n === 'Chicken' ? 'hop' : 'walk', 1]) },
+  food: { count: 14, kinds: [['Pink cupcake', () => cupcake('#ff9fce'), 'hop', 1], ['Mint cupcake', () => cupcake('#9fe8c6'), 'hop', 1], ['Choc cupcake', () => cupcake('#8a5436'), 'walk', 1]] },
+  laser: { count: 8, kinds: [['Green robot', () => robot('#38ffb0'), 'walk', 1], ['Pink robot', () => robot('#ff4ad0'), 'walk', 1]] },
+  giant: { count: 9, kinds: [['Giant kitten', () => beast('Kitten'), 'walk', 5], ['Giant chicken', () => beast('Chicken'), 'hop', 5], ['Giant bunny', () => beast('Bunny'), 'hop', 5], ['Giant puppy', () => beast('Puppy'), 'walk', 4]] },
+  dragon: { count: 8, kinds: [['Baby red dragon', () => dragon('#d8303a', '#f5852a'), 'walk', 1], ['Baby blue dragon', () => dragon('#3a6fc8', '#8fd0ff'), 'hop', 1]] },
+  rainbow: { count: 14, kinds: [['Unicorn', () => unicorn('#3d9be0'), 'walk', 1.2], ['Candy bunny', () => beast('Bunny', { body: '#ffc2da', face: '#ffe0ec' }), 'hop', 1], ['Sky bunny', () => beast('Bunny', { body: '#bfe4ff', face: '#e0f2ff' }), 'hop', 1]] },
+  car: { count: 0, kinds: [] },
+};
+
+const hash = (seed, i) => Math.imul(seed + i * 977 + 13, 2654435761) >>> 0;
+
+export function spawnResidents(world, scene) {
+  const set = RESIDENTS[world.place], out = [];
+  if (!set) return out;
+  for (let i = 0; out.length < set.count && i < 600; i++) {
+    const h = hash(world.seed, i), angle = (h % 628) / 100, d = 15 + ((h >>> 10) % 1000) / 1000 * 17;
+    const x = Math.floor(48 + Math.cos(angle) * d), z = Math.floor(48 + Math.sin(angle) * d);
+    const y = world.ground(x, z);
+    if (world.top(x, z) !== y || y < 9 || y > 13) continue; // on open ground, not up a tree or on a roof
+    const [name, build, gait, size] = set.kinds[out.length % set.kinds.length];
+    const mesh = new THREE.Group(), model = build();
+    if (size > 2) model.scale.setScalar(size); else if (size > 1.2) model.scale.setScalar(size * .9);
+    mesh.add(model);
+    const love = heart(); love.visible = false; love.position.y = size > 2 ? size * 1.1 : 2.2; mesh.add(love);
+    scene.add(mesh);
+    out.push({ id: out.length, name, gait, resident: true, tall: size > 2 ? size * .45 : .6 * size, reach: .6 * Math.max(1, size), range: size > 2 ? 3 : 1.8, home: { x: x + .5, y: y + 1, z: z + .5 }, mesh, heart: love, phase: i * 1.7 });
+  }
+  return out;
+}
+
+// ---------- pets ----------
+export const PETS = [
+  ['No pet', null],
+  ['Puppy', () => beast('Puppy')],
+  ['Kitten', () => beast('Kitten')],
+  ['Bunny', () => beast('Bunny', { body: '#ffffff', face: '#ffffff' })],
+  ['Panda', () => beast('Panda', { size: .7 })],
+  ['Baby dragon', () => dragon('#4cb85a', '#ffe14d')],
+  ['Baby dino', () => longneck('#f08bb4')],
+  ['Unicorn', () => unicorn('#8b5fd6')],
+  ['Robot', () => robot('#3d9be0')],
+];
+export function makePet(i) {
+  const g = new THREE.Group(), model = PETS[i][1]();
+  model.scale.setScalar(PETS[i][0] === 'Baby dino' ? .38 : PETS[i][0] === 'Unicorn' ? .55 : .7);
+  g.add(model);
+  return g;
+}
+// trots along behind and to one side of its owner
+export function movePet(pet, owner, dt, now, small) {
+  const tx = owner.x + Math.sin(owner.yaw) * 1.3 + Math.cos(owner.yaw) * .8, tz = owner.z + Math.cos(owner.yaw) * 1.3 - Math.sin(owner.yaw) * .8;
+  const dx = tx - pet.position.x, dz = tz - pet.position.z, far = Math.hypot(dx, dz);
+  if (far > 10) pet.position.set(tx, owner.y, tz);
+  else {
+    const k = Math.min(1, dt * 5);
+    pet.position.x += dx * k; pet.position.z += dz * k; pet.position.y += (owner.y - pet.position.y) * Math.min(1, dt * 10);
+  }
+  if (far > .15) pet.rotation.y = Math.atan2(dx, dz);
+  pet.scale.setScalar(small ? .55 : 1);
+  pet.children[0].position.y = far > .15 ? Math.abs(Math.sin(now / 90)) * .12 : 0;
+}
+
+// ---------- cars ----------
+export const CAR_COLOURS = ['#e5484d', '#3a6fc8', '#f2cc33', '#4cb85a', '#8b5fd6', '#f5852a'];
+export function makeCar(colour) {
+  const g = new THREE.Group(), c = CAR_COLOURS[colour];
+  box(g, 1.2, .35, 2, c, 0, .42, 0);
+  box(g, 1.1, .22, .5, c, 0, .7, .7);
+  box(g, 1.1, .35, .12, '#bfe4ff', 0, .75, -.75);
+  for (const x of [-.62, .62]) for (const z of [-.65, .65]) box(g, .2, .42, .42, '#1c1c22', x, .22, z);
+  for (const x of [-.38, .38]) box(g, .22, .12, .06, '#fff6b0', x, .5, 1.02);
+  return g;
+}
+
+// ---------- the things that move around each island ----------
+export function makeScenery(world, scene) {
+  const place = world.place, things = [], updates = [], cars = [];
+  const add = o => { scene.add(o); things.push(o); return o; };
+  let zapped = () => false;
+
+  if (place === 'car') {
+    for (let i = 0; i < 6; i++) { // parked cars waiting for a driver
+      const a = i * Math.PI / 3 + .5, x = 48 + Math.cos(a) * 16, z = 48 + Math.sin(a) * 16;
+      const mesh = add(makeCar(i));
+      mesh.position.set(x, 11, z); mesh.rotation.y = -a;
+      cars.push({ car: true, colour: i, name: 'car', tall: .6, reach: 1.2, mesh, heart: { visible: false } });
+    }
+    for (let i = 0; i < 4; i++) { // cars going round the track
+      const mesh = add(makeCar((i + 2) % 6));
+      updates.push(t => { const a = t * (.32 + i * .03) + i * 1.6, r = 21 + (i % 2) * 4; mesh.position.set(48 + Math.cos(a) * r, 11, 48 + Math.sin(a) * r); mesh.rotation.y = -a; });
+    }
+  }
+  if (place === 'dragon') for (let i = 0; i < 5; i++) {
+    const mesh = add(dragon(['#d8303a', '#3a6fc8', '#4cb85a', '#8b5fd6', '#f5852a'][i], '#ffd27a'));
+    mesh.scale.setScalar(2.2);
+    updates.push(t => {
+      const way = i % 2 ? 1 : -1, a = way * t * (.22 + i * .02) + i * 1.3, r = 16 + i * 4;
+      mesh.position.set(48 + Math.cos(a) * r, 24 + i * 1.6 + Math.sin(t + i) * 1.5, 48 + Math.sin(a) * r);
+      mesh.rotation.y = way > 0 ? -a : Math.PI - a;
+      mesh.userData.wings.forEach((w, k) => w.rotation.z = Math.sin(t * 4 + i) * .5 * (k ? 1 : -1));
+    });
+  }
+  if (place === 'laser') {
+    const beams = [];
+    for (let i = 0; i < 5; i++) { // low beams that sweep round; jump over them
+      const a = i * Math.PI * 2 / 5 + .3, cx = 48 + Math.cos(a) * 21, cz = 48 + Math.sin(a) * 21;
+      const colour = ['#ff3b6b', '#38ffb0', '#ffe14d', '#ff4ad0', '#3dd0ff'][i];
+      const g = add(new THREE.Group());
+      g.position.set(cx, 11.4, cz);
+      box(g, 11, .12, .12, colour, 0, 0, 0); box(g, .5, .8, .5, '#c8ccd8', 0, -.1, 0);
+      beams.push({ g, speed: (i % 2 ? -1 : 1) * (.7 + i * .08) });
+      const sky = add(new THREE.Mesh(new THREE.BoxGeometry(.18, 40, .18), flat(colour)));
+      sky.position.set(cx, 30, cz);
+      updates.push(t => { sky.rotation.z = Math.sin(t * .6 + i) * .5; sky.rotation.x = Math.cos(t * .5 + i) * .4; });
+    }
+    updates.push(t => beams.forEach(b => b.g.rotation.y = t * b.speed));
+    zapped = p => beams.some(b => {
+      const dx = p.x - b.g.position.x, dz = p.z - b.g.position.z, a = b.g.rotation.y;
+      const along = dx * Math.cos(a) - dz * Math.sin(a), across = dx * Math.sin(a) + dz * Math.cos(a);
+      return Math.abs(along) < 5.5 && Math.abs(across) < .35 && p.y < 11.45 && p.y > 9.8;
+    });
+  }
+  if (place === 'snow') {
+    const n = 700, pos = new Float32Array(n * 3);
+    for (let i = 0; i < n * 3; i++) pos[i] = Math.random() * 30;
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    const flakes = add(new THREE.Points(geo, new THREE.PointsMaterial({ color: '#ffffff', size: .14 })));
+    flakes.frustumCulled = false;
+    updates.push((t, dt, eye) => {
+      for (let i = 0; i < n; i++) { pos[i * 3 + 1] -= dt * 2; if (pos[i * 3 + 1] < 0) pos[i * 3 + 1] += 30; }
+      geo.attributes.position.needsUpdate = true;
+      flakes.position.set(eye.x - 15, eye.y - 10, eye.z - 15);
+    });
+  }
+  return {
+    cars,
+    zapped: p => zapped(p),
+    update(now, dt, eye) { for (const u of updates) u((now % 1e7) / 1000, dt, eye); },
+    remove() { for (const o of things) scene.remove(o); },
+  };
+}

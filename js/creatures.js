@@ -10,7 +10,7 @@ export const CHARACTERS = [
   { name: 'Penguin', body: '#27456e', face: '#dbe9ff', ears: 'none' },
 ];
 // leg = leg height, len = body length
-const ANIMALS = [
+export const ANIMALS = [
   { name: 'Cow', body: '#5a3d2b', face: '#6d4c37', ears: 'round', size: 1.15, leg: .36, len: .95, spots: '#f2efe8', horns: true },
   { name: 'Chicken', body: '#f7f5ee', face: '#fbfaf5', ears: 'none', size: .65, leg: .2, len: .55, two: true, comb: true, wings: true },
   { name: 'Sheep', body: '#f1f1ee', face: '#d9c3a8', ears: 'round', size: 1, leg: .26, len: .8, woolly: true },
@@ -84,7 +84,7 @@ export function makeAvatar(look) {
   return g;
 }
 
-function makeAnimal(a) {
+export function makeAnimal(a) {
   const g = new THREE.Group(), body = flat(a.body), legs = flat(a.legs || (a.two ? '#f59a1d' : '#4a3b30'));
   const top = a.leg + .42, front = a.len / 2;
   const trunk = a.woolly ? .66 : .54;

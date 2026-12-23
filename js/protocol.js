@@ -2,6 +2,7 @@ import { BLOCK_COUNT, SX, SY, SZ } from './world.js';
 import { PLACE_IDS } from './places.js';
 
 export const CRITTERS = 12;
+export const PET_COUNT = 9, CAR_COUNT = 6;
 
 const ABC = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // no I, O, 0, 1
 
@@ -23,7 +24,7 @@ export function validMessage(m) {
   if (!m || typeof m !== 'object') return false;
   switch (m.t) {
     case 'set': return place(m.w) && int(m.x, SX) && int(m.y, SY) && int(m.z, SZ) && int(m.b, BLOCK_COUNT);
-    case 'pos': return place(m.w) && num(m.x) && num(m.y) && num(m.z) && num(m.yaw) && int(m.look, LOOKS);
+    case 'pos': return place(m.w) && (m.pet === undefined || int(m.pet, PET_COUNT)) && (m.ride === undefined || int(m.ride, CAR_COUNT)) && num(m.x) && num(m.y) && num(m.z) && num(m.yaw) && int(m.look, LOOKS);
     case 'event': return EVENTS.includes(m.id) && (m.key === undefined || int(m.key, SX * SY * SZ));
     case 'progress': return !!m.p && typeof m.p === 'object';
     case 'welcome': return Number.isInteger(m.seed) && Array.isArray(m.edits) && !!m.p && Array.isArray(m.friends);

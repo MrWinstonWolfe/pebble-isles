@@ -13,6 +13,7 @@ import { PLACES, PLACE_IDS, inPortal } from './places.js';
 import { spawnCritters, moveCritters, spawnSea, moveSea } from './wildlife.js';
 import { makePortals } from './portals.js';
 import { CRITTERS } from './protocol.js';
+import { spawnResidents, makeScenery, PETS, makePet, movePet, makeCar } from './extras.js';
 
 const $ = id => document.getElementById(id);
 const SAVE = 'pebble-isles-save', LOOK = 'pebble-isles-look';
@@ -65,7 +66,29 @@ const player = { x: 0, y: 0, z: 0, yaw: Math.PI / 2, pitch: -.15 };
 const chunks = new Map();
 // every place keeps its own world; saved ones are only built when somebody goes there
 let worlds = new Map(), stored = {}, found = new Set(), place = 'home';
-let sea = [], portals = null, armed = false, underwater = false;
+let sea = [], portals = null, armed = false, underwater = false, scenery = null;
+const PET = 'pebble-isles-pet';
+let petKind = 0, myPet = null, riding = -1, myCar = null, theirPet = null, theirCar = null;
+// swaps a follower mesh when the choice changes
+function follower(now, kind, make) {
+  if (now && now.userData.kind === kind) return now;
+  if (now) scene.remove(now);
+  if (kind < 0) return null;
+  const mesh = make(kind);
+  mesh.userData.kind = kind;
+  scene.add(mesh);
+  return mesh;
+}
+function setPet(kind) {
+  petKind = PETS[kind] ? kind : 0;
+  store.set(PET, petKind);
+  myPet = follower(myPet, petKind || -1, makePet);
+}
+function ride(colour) {
+  riding = colour;
+  myCar = follower(myCar, colour, makeCar);
+  $('getout').hidden = colour < 0;
+}
 function worldFor(p) {
   if (!worlds.has(p)) worlds.set(p, new World(seed, stored[p] || [], p));
   return worlds.get(p);
@@ -110,12 +133,16 @@ function show(next) {
   for (const a of animals) scene.remove(a.mesh);
   for (const f of sea) scene.remove(f.mesh);
   portals?.remove();
+  scenery?.remove();
+  ride(-1);
   place = next;
   world = worldFor(place);
   for (let cx = 0; cx < SX / CHUNK; cx++) for (let cz = 0; cz < SZ / CHUNK; cz++) rebuild(cx, cz);
   const pristine = () => new World(seed, [], place); // homes come from the untouched world, the same on both devices
-  animals = place === 'home' ? spawnAnimals(pristine(), scene) : place === 'critter' ? spawnCritters(pristine(), scene) : [];
-  for (const a of animals) a.heart.visible = (place === 'home' ? friends : found).has(a.id);
+  scenery = makeScenery(world, scene);
+  animals = place === 'home' ? spawnAnimals(pristine(), scene) : place === 'critter' ? spawnCritters(pristine(), scene) : spawnResidents(pristine(), scene);
+  for (const a of animals) a.heart.visible = place === 'home' ? friends.has(a.id) : place === 'critter' && found.has(a.id);
+  animals.push(...scenery.cars);
   sea = place === 'shark' ? spawnSea(world, scene) : [];
   portals = makePortals(world, scene);
   const look = PLACES[place];
@@ -124,7 +151,7 @@ function show(next) {
   for (const m of seaStrips) m.visible = !!look.sea;
   if (look.sea) seaMat.color.set(look.sea);
   seaMat.opacity = place === 'lava' ? 1 : .75;
-  sky.show(place !== 'moon' && place !== 'lava', place !== 'moon');
+  sky.show(!['moon', 'lava', 'laser'].includes(place), place !== 'moon' && place !== 'laser');
   $('bag-found').parentElement.hidden = place !== 'critter';
 }
 function respawn() {
@@ -135,12 +162,14 @@ function respawn() {
   const near = place === 'home' && portals?.spots.slice(0, PLACE_IDS.length - 1).sort((a, b) => Math.hypot(a.x - player.x, a.z - player.z) - Math.hypot(b.x - player.x, b.z - player.z))[0];
   if (near) player.yaw = Math.atan2(player.x - near.x, player.z - near.z);
   vy = 0; armed = false;
+  ride(-1);
+  myPet?.position.set(player.x, player.y, player.z);
 }
 function travel(to) {
   if (to !== place) show(to);
   respawn();
   play('friend');
-  toast(to === 'shark' ? 'Shark Bay! Swim with the fish, but watch for sharks.' : to === 'critter' ? 'Critter Island! Tap a creature to collect it.' : PLACES[to].name + '!', 3500);
+  toast(PLACES[to].hello || (to === 'shark' ? 'Shark Bay! Swim with the fish, but watch for sharks.' : to === 'critter' ? 'Critter Island! Tap a creature to collect it.' : PLACES[to].name + '!'), 3500);
   updateStars();
   saveSoon();
 }
@@ -181,7 +210,10 @@ function showPanel(name) {
   if (!name) return;
   el.replaceChildren();
   const add = (tag, text, cls) => { const e = document.createElement(tag); e.textContent = text; if (cls) e.className = cls; el.append(e); return e; };
-  if (name === 'missions') {
+  if (name === 'pets') {
+    add('h2', 'Choose a pet');
+    PETS.forEach(([label], i) => { add('button', label, i === petKind ? 'pet on' : 'pet').onclick = () => { setPet(i); play('friend'); showPanel(''); if (i) toast(`Your ${label.toLowerCase()} is following you!`); }; });
+  } else if (name === 'missions') {
     add('h2', `Star missions: ${stars(progress)} of ${MISSIONS.length}`);
     for (const m of MISSIONS) add('li', `${done(progress, m) ? '\u2605' : '\u2606'} ${m.text}${m.need > 1 ? ` (${progress[m.id]}/${m.need})` : ''}`, done(progress, m) ? 'done' : '');
     add('p', 'Stars unlock new blocks. 4 stars wins a crown!');
@@ -252,7 +284,13 @@ function collect(a) {
   net?.send({ t: 'catch', id: a.id });
   updateStars(); saveSoon();
 }
+function greet(a) {
+  play('friend'); a.heart.visible = true;
+  toast(`The ${a.name.toLowerCase()} likes you!`, 1400);
+}
 function befriend(a) {
+  if (a.car) { play('place'); ride(a.colour); Object.assign(player, { x: a.mesh.position.x, y: a.mesh.position.y + .05, z: a.mesh.position.z }); a.mesh.visible = false; return toast('Vroom! Press Get out to stop driving.', 3000); }
+  if (a.resident) return greet(a);
   if (place === 'critter') return collect(a);
   play('friend');
   if (friends.has(a.id)) return toast(`The ${a.name.toLowerCase()} is your friend!`, 1200);
@@ -272,7 +310,7 @@ function aim(nx, ny) {
   for (const a of animals) {
     const centre = a.mesh.position.clone(); centre.y += a.tall;
     const along = centre.clone().sub(o).dot(d);
-    if (along > 0 && along < best && ray.ray.distanceToPoint(centre) < .7) { animal = a; best = along; }
+    if (a.mesh.visible && along > 0 && along < best && ray.ray.distanceToPoint(centre) < (a.reach || .7)) { animal = a; best = along; }
   }
   return { hit, animal };
 }
@@ -301,13 +339,14 @@ function addPartner(who) {
 }
 function removePartner() {
   if (partner) scene.remove(partner.mesh);
+  theirPet = follower(theirPet, -1); theirCar = follower(theirCar, -1);
   partner = null;
 }
 function onPosition(m) {
   if (!partner || partner.look !== m.look) addPartner(m.look);
   const w = m.w || 'home';
   if (w !== partner.target.w) partner.mesh.position.set(m.x, m.y, m.z); // no gliding across after a portal
-  Object.assign(partner.target, { x: m.x, y: m.y, z: m.z, yaw: m.yaw, w });
+  Object.assign(partner.target, { x: m.x, y: m.y, z: m.z, yaw: m.yaw, w, pet: m.pet || 0, ride: m.ride ?? -1 });
 }
 
 function caught(id) {
@@ -380,6 +419,7 @@ function stop(message = '') {
   save();
   net?.close(); net = null; role = 'solo'; playing = false;
   removePartner();
+  ride(-1);
   if (place !== 'home') show('home');
   document.exitPointerLock?.();
   $('hud').hidden = true; $('title').hidden = false;
@@ -415,6 +455,9 @@ $('join').onclick = () => {
     onError: why => { net = null; role = 'solo'; $('status').textContent = why === 'full' ? 'That world already has two players.' : 'Could not find that world. Check the code, and that the other game is open.'; },
   });
 };
+setPet(store.get(PET) ?? 0);
+$('petsBtn').onclick = () => showPanel(panel === 'pets' ? '' : 'pets');
+$('getout').onclick = () => { for (const a of scenery.cars) a.mesh.visible = true; ride(-1); };
 $('looks').replaceChildren(...CHARACTERS.map((c, i) => {
   const b = document.createElement('button');
   b.append(faceCanvas(c), c.name);
@@ -525,7 +568,7 @@ function update(dt) {
   if (keys.has('KeyW') || keys.has('ArrowUp')) fz -= 1;
   if (keys.has('KeyS') || keys.has('ArrowDown')) fz += 1;
   const len = Math.max(1, Math.hypot(fx, fz));
-  const speed = (flying ? 9 : 4.6) * dt / len;
+  const speed = (riding >= 0 ? 11 : flying ? 9 : 4.6) * dt / len;
   const sin = Math.sin(player.yaw), cos = Math.cos(player.yaw);
   const dx = (fx * cos + fz * sin) * speed, dz = (fz * cos - fx * sin) * speed;
   const jump = jumpHeld || keys.has('Space');
@@ -545,6 +588,7 @@ function update(dt) {
   if ((fall.grounded && vy < 0) || (fall.ceiling && vy > 0)) vy = 0;
   player.y = Math.min(player.y, SY + 8);
   if (player.y < 0) respawn();
+  if (scenery.zapped(player) && vy <= 0) { vy = 9; play('dig'); toast('ZAP! Jump over the beams.', 1200); }
   // lava never hurts: it throws you back up into the air
   if (world.get(Math.floor(player.x), Math.floor(player.y + .2), Math.floor(player.z)) === BLOCK.LAVA) { vy = 12; play('place'); toast('Boing! Hot lava!', 900); }
   if (moveSea(sea, world, Date.now(), dt, player, !flying)) { respawn(); play('treasure'); toast('SPLASH! A shark bumped you back to the beach.', 3000); }
@@ -553,8 +597,10 @@ function update(dt) {
   if (walking) stride += dt * 9;
   const bob = walking ? Math.abs(Math.sin(stride)) * .05 : 0;
   hand.update(dt, walking ? stride : 0);
-  camera.position.set(player.x, player.y + EYE + bob, player.z);
+  camera.position.set(player.x, player.y + (place === 'giant' ? EYE * .5 : EYE) + bob, player.z);
   camera.rotation.set(player.pitch, player.yaw, 0);
+  if (myCar) { myCar.position.set(player.x, player.y, player.z); myCar.rotation.y = player.yaw + Math.PI; }
+  if (myPet) movePet(myPet, player, dt, performance.now(), place === 'giant');
   const seen = aim(0, 0).hit;
   highlight.visible = !!seen && !document.body.classList.contains('touching');
   if (seen) highlight.position.set(seen.x + .5, seen.y + .5, seen.z + .5);
@@ -577,6 +623,11 @@ function update(dt) {
     m.position.lerp(new THREE.Vector3(t.x, t.y, t.z), k);
     m.rotation.y = t.yaw + Math.PI;
     m.visible = t.w === place;
+    m.scale.setScalar(place === 'giant' ? .55 : 1);
+    theirPet = follower(theirPet, m.visible && PETS[t.pet]?.[1] ? t.pet : -1, makePet);
+    if (theirPet) movePet(theirPet, t, dt, performance.now(), place === 'giant');
+    theirCar = follower(theirCar, m.visible && t.ride >= 0 ? t.ride : -1, makeCar);
+    if (theirCar) { theirCar.position.copy(m.position); theirCar.rotation.y = m.rotation.y; }
     const away = Math.hypot(player.x - world.spawn.x, player.z - world.spawn.z) > 8;
     if (role === 'host' && m.visible && away && !done(progress, MISSIONS.find(x => x.id === 'together')) && Math.hypot(player.x - t.x, player.y - t.y, player.z - t.z) < 2.5) award('together');
   }
@@ -585,7 +636,7 @@ function update(dt) {
 setInterval(() => {
   if (playing && net && performance.now() - lastSent > 80) {
     lastSent = performance.now();
-    net.send({ t: 'pos', w: place, x: player.x, y: player.y, z: player.z, yaw: player.yaw, look });
+    net.send({ t: 'pos', w: place, pet: petKind, ...(riding < 0 ? {} : { ride: riding }), x: player.x, y: player.y, z: player.z, yaw: player.yaw, look });
   }
 }, 100);
 
@@ -594,11 +645,12 @@ function frame(now) {
   const dt = Math.min(.05, (now - last) / 1000);
   last = now;
   if (world) {
-    if (place === 'critter') moveCritters(animals, world, Date.now()); else moveAnimals(animals, world, Date.now(), playing ? player : null);
-    portals.update(now);
-    if (!playing) moveSea(sea, world, Date.now(), .016, player, false);
     const step = Math.min(.05, (now - (frame.before || now)) / 1000);
     frame.before = now;
+    if (place === 'home') moveAnimals(animals, world, Date.now(), playing ? player : null); else moveCritters(animals.filter(a => !a.car), world, Date.now(), playing ? player : null);
+    scenery.update(Date.now(), step, camera.position);
+    portals.update(now);
+    if (!playing) moveSea(sea, world, Date.now(), .016, player, false);
     sky.update(now);
     particles.update(step);
     hand.visible(playing);
@@ -616,4 +668,4 @@ function frame(now) {
 loadWorld(store.get(SAVE)?.seed ?? 2024, store.get(SAVE)?.edits ?? [], store.get(SAVE)?.places);
 requestAnimationFrame(frame);
 
-window.pebble = { travel, state: () => ({ place, found: found.size, role, playing, player: { ...player }, progress: { ...progress }, partner: partner && { ...partner.target }, code, edits: world.edits().length }), act, change, goHome: respawn, teleport: (x, y, z) => Object.assign(player, { x, y, z }), get world() { return world; }, get creatures() { return animals.map(a => ({ id: a.id, name: a.name, x: a.mesh.position.x, y: a.mesh.position.y, z: a.mesh.position.z })); } };
+window.pebble = { travel, state: () => ({ place, found: found.size, role, playing, player: { ...player }, progress: { ...progress }, partner: partner && { ...partner.target }, code, edits: world.edits().length }), act, change, goHome: respawn, teleport: (x, y, z) => Object.assign(player, { x, y, z }), get world() { return world; }, setPet, ride: () => riding, get creatures() { return animals.map(a => ({ id: a.id, name: a.name, x: a.mesh.position.x, y: a.mesh.position.y, z: a.mesh.position.z })); } };

@@ -4,9 +4,9 @@ const S = 16, COLS = 8, ROWS = 5;
 const BASE = { 1: '#5fae3f', 2: '#866043', 3: '#82848a', 4: '#dfcf8e', 5: '#6f5030', 6: '#35792c', 7: '#b88a4f', 8: '#4a4a52',
   9: '#82848a', 10: '#a86b2b', 11: '#cdefff', 12: '#a4503c', 13: '#c93c3c', 14: '#3a6fc8', 15: '#e8c22c', 16: '#ffffff', 17: '#f4d06a',
   18: '#3a7fd8', 19: '#f1f6fc', 20: '#ff6fa5', 21: '#82848a', 22: '#82848a', 23: '#d8303a', 24: '#f28a1e', 25: '#4f9a35',
-  26: '#f2621a', 27: '#ff9fce', 28: '#9fe8c6', 29: '#fbf3f3', 30: '#b9bcc6', 31: '#3b3840', 32: '#ff6f7d', 33: '#8a5436' };
+  26: '#f2621a', 27: '#ff9fce', 28: '#9fe8c6', 29: '#fbf3f3', 30: '#b9bcc6', 31: '#3b3840', 32: '#ff6f7d', 33: '#8a5436', 34: '#f08030', 35: '#4cb84a', 36: '#8b4fd6' };
 export const NAMES = { 1: 'Grass', 2: 'Dirt', 3: 'Stone', 4: 'Sand', 5: 'Log', 6: 'Leaves', 7: 'Plank', 9: 'Gold', 11: 'Glass', 12: 'Brick',
-  13: 'Red wool', 14: 'Blue wool', 15: 'Yellow wool', 16: 'Rainbow', 17: 'Glow', 19: 'Snow', 27: 'Pink candy', 28: 'Mint candy', 29: 'Candy cane', 30: 'Moon rock', 31: 'Black rock', 32: 'Coral', 33: 'Chocolate' };
+  13: 'Red wool', 14: 'Blue wool', 15: 'Yellow wool', 16: 'Rainbow', 17: 'Glow', 19: 'Snow', 27: 'Pink candy', 28: 'Mint candy', 29: 'Candy cane', 30: 'Moon rock', 31: 'Black rock', 32: 'Coral', 33: 'Chocolate', 34: 'Orange wool', 35: 'Green wool', 36: 'Purple wool' };
 // tile numbers: one per block, plus grass side and log top
 const GRASS_SIDE = BLOCK_COUNT, LOG_TOP = BLOCK_COUNT + 1;
 const ORES = { [BLOCK.GOLD]: ['#f7c51c', '#fff2a8'], [BLOCK.EMERALD]: ['#17c45a', '#b9ffd2'], [BLOCK.DIAMOND]: ['#37d8e0', '#e4ffff'] };
