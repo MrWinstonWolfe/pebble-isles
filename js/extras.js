@@ -89,6 +89,49 @@ function robot(colour) {
   return g;
 }
 
+function person(shirt, skin, hat, nose) {
+  const g = new THREE.Group();
+  legs(g, '#3a3a46', [-.13, .13], [0], .45, .2);
+  box(g, .5, .55, .3, shirt, 0, .72, 0); box(g, .42, .4, .4, skin, 0, 1.2, 0);
+  for (const s of [-1, 1]) box(g, .13, .45, .15, shirt, s * .33, .76, 0);
+  box(g, .46, .12, .46, hat, 0, 1.45, 0); box(g, .26, .2, .26, hat, 0, 1.6, 0); box(g, .1, .1, .1, '#ffffff', 0, 1.75, 0);
+  eyes(g, .11, 1.26, .21, .07); box(g, .1, .1, .08, nose, 0, 1.15, .23);
+  return g;
+}
+function balloonDog(c) {
+  const g = new THREE.Group();
+  legs(g, c, [-.13, .13], [-.25, .25], .35, .16);
+  box(g, .22, .22, .75, c, 0, .46, 0); box(g, .2, .45, .2, c, 0, .7, .32); box(g, .24, .22, .42, c, 0, .96, .45);
+  for (const s of [-1, 1]) box(g, .09, .3, .14, c, s * .14, 1.14, .38);
+  box(g, .12, .32, .12, c, 0, .66, -.38);
+  eyes(g, .09, 1, .67, .06);
+  return g;
+}
+function reindeer() {
+  const g = beast('Horse', { body: '#8a5436', face: '#a5672f', mane: '#f4ecd8', tail: '#f4ecd8' });
+  for (const s of [-1, 1]) { box(g, .07, .5, .07, '#d8a25e', s * .18, 1.95, .55); box(g, .3, .07, .07, '#d8a25e', s * .32, 2.05, .55); }
+  box(g, .12, .12, .1, '#ff2a2a', 0, 1.42, .98);
+  return g;
+}
+function penguin() {
+  const g = new THREE.Group();
+  legs(g, '#f59a1d', [-.13, .13], [0], .1, .18);
+  box(g, .45, .7, .35, '#27456e', 0, .45, 0); box(g, .3, .5, .05, '#f4f6fa', 0, .4, .18);
+  box(g, .14, .08, .16, '#f59a1d', 0, .66, .24);
+  eyes(g, .11, .74, .2, .07);
+  box(g, .48, .1, .38, '#d8303a', 0, .6, 0);
+  return g;
+}
+function alien(c) {
+  const g = new THREE.Group();
+  legs(g, c, [-.13, .13], [0], .25, .12);
+  box(g, .34, .4, .26, c, 0, .45, 0); box(g, .6, .45, .45, c, 0, .9, 0);
+  box(g, .2, .2, .05, '#ffffff', 0, .95, .24); box(g, .1, .1, .06, '#141418', 0, .95, .26);
+  box(g, .25, .05, .05, '#2a4a2a', 0, .76, .24);
+  for (const s of [-1, 1]) { box(g, .04, .3, .04, c, s * .18, 1.25, 0); box(g, .12, .12, .12, '#ffe14d', s * .18, 1.43, 0); }
+  return g;
+}
+
 // name, how to build it, gait, and how big it looks
 const RESIDENTS = {
   dino: { count: 10, kinds: [['Longneck', () => longneck(), 'walk', 2], ['Three-horn', threehorn, 'walk', 1.6], ['Chomper', () => chomper(), 'walk', 1.7], ['Little longneck', () => longneck('#4fb0a0'), 'walk', 1]] },
@@ -101,6 +144,9 @@ const RESIDENTS = {
   dragon: { count: 8, kinds: [['Baby red dragon', () => dragon('#d8303a', '#f5852a'), 'walk', 1], ['Baby blue dragon', () => dragon('#3a6fc8', '#8fd0ff'), 'hop', 1]] },
   rainbow: { count: 14, kinds: [['Unicorn', () => unicorn('#3d9be0'), 'walk', 1.2], ['Candy bunny', () => beast('Bunny', { body: '#ffc2da', face: '#ffe0ec' }), 'hop', 1], ['Sky bunny', () => beast('Bunny', { body: '#bfe4ff', face: '#e0f2ff' }), 'hop', 1]] },
   car: { count: 0, kinds: [] },
+  funfair: { count: 12, kinds: [['Clown', () => person('#ff4f6d', '#ffd9b0', '#3a6fc8', '#ff2a2a'), 'walk', 1], ['Juggler', () => person('#8b5fd6', '#d99a6c', '#f2cc33', '#6b4a30'), 'hop', 1], ['Balloon puppy', () => balloonDog('#ff6fa5'), 'hop', 1], ['Blue balloon puppy', () => balloonDog('#3d9be0'), 'hop', 1]] },
+  christmas: { count: 16, kinds: [['Reindeer', reindeer, 'walk', 1.2], ['Elf', () => person('#18a050', '#ffd9b0', '#d8303a', '#d99a6c'), 'hop', 1], ['Penguin', penguin, 'walk', 1]] },
+  asteroid: { count: 14, kinds: [['Green alien', () => alien('#7ae85a'), 'hop', 1], ['Purple alien', () => alien('#b07aff'), 'walk', 1], ['Space robot', () => robot('#ffe14d'), 'walk', 1]] },
 };
 
 const hash = (seed, i) => Math.imul(seed + i * 977 + 13, 2654435761) >>> 0;
@@ -117,12 +163,16 @@ export function spawnResidents(world, scene) {
     const mesh = new THREE.Group(), model = build();
     if (size > 2) model.scale.setScalar(size); else if (size > 1.2) model.scale.setScalar(size * .9);
     mesh.add(model);
+    const mouth = MOUTHS[name] && { y: MOUTHS[name][0] * model.scale.y, z: MOUTHS[name][1] * model.scale.z };
     const love = heart(); love.visible = false; love.position.y = size > 2 ? size * 1.1 : 2.2; mesh.add(love);
     scene.add(mesh);
-    out.push({ id: out.length, name, gait, resident: true, tall: size > 2 ? size * .45 : .6 * size, reach: .6 * Math.max(1, size), range: size > 2 ? 3 : 1.8, home: { x: x + .5, y: y + 1, z: z + .5 }, mesh, heart: love, phase: i * 1.7 });
+    out.push({ id: out.length, name, gait, mouth, resident: true, tall: size > 2 ? size * .45 : .6 * size, reach: .6 * Math.max(1, size), range: size > 2 ? 3 : 1.8, home: { x: x + .5, y: y + 1, z: z + .5 }, mesh, heart: love, phase: i * 1.7 });
   }
   return out;
 }
+
+// where each dinosaur breathes fire from: height and how far forward
+const MOUTHS = { Longneck: [2.42, 1.2], 'Little longneck': [2.42, 1.2], 'Three-horn': [.8, 1.3], Chomper: [1.42, 1.15] };
 
 // ---------- pets ----------
 export const PETS = [
@@ -216,7 +266,16 @@ export function makeScenery(world, scene) {
       return Math.abs(along) < 5.5 && Math.abs(across) < .35 && p.y < 11.45 && p.y > 9.8;
     });
   }
-  if (place === 'snow') {
+  if (place === 'asteroid') for (let i = 0; i < 14; i++) { // rocks tumbling overhead
+    const g = add(new THREE.Group()), size = 1 + (i % 4) * .8;
+    box(g, size, size * .8, size * .9, '#7a7488', 0, 0, 0); box(g, size * .6, size * .6, size * 1.1, '#5d586a', size * .3, size * .2, 0);
+    updates.push(t => {
+      const a = t * (.04 + (i % 5) * .012) * (i % 2 ? 1 : -1) + i * .9, r = 22 + (i % 6) * 6;
+      g.position.set(48 + Math.cos(a) * r, 30 + (i % 5) * 3, 48 + Math.sin(a) * r);
+      g.rotation.set(t * .3 + i, t * .2, i);
+    });
+  }
+  if (place === 'snow' || place === 'christmas') {
     const n = 700, pos = new Float32Array(n * 3);
     for (let i = 0; i < n * 3; i++) pos[i] = Math.random() * 30;
     const geo = new THREE.BufferGeometry();

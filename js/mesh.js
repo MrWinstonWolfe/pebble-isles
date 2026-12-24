@@ -1,6 +1,7 @@
 import * as THREE from '../vendor/three.module.js';
 import { BLOCK, SX, SY, SZ, walkThrough } from './world.js';
-import { faceTile, tileUV } from './textures.js';
+import { faceTile, tileUV, WHITE } from './textures.js';
+import { isThing, thingOf, turnPoint, FIRST_THING } from './furniture.js';
 
 export const CHUNK = 16;
 // direction, brightness, four corners (counter-clockwise seen from outside) with their texture corner
@@ -13,8 +14,21 @@ const FACES = [
   { d: [0, 0, -1], l: .65, v: [[1,0,0,0,0],[0,0,0,1,0],[0,1,0,1,1],[1,1,0,0,1]] },
 ];
 
-const see = b => walkThrough(b) || b === BLOCK.GLASS;
-const shades = b => !walkThrough(b) && b !== BLOCK.GLASS && b !== BLOCK.GLOW;
+const see = b => walkThrough(b) || b === BLOCK.GLASS || isThing(b);
+const shades = b => !walkThrough(b) && b !== BLOCK.GLASS && b !== BLOCK.GLOW && !isThing(b);
+
+// Household things are plain coloured boxes, turned to face the way they were placed.
+const tints = new Map();
+const tint = hex => { if (!tints.has(hex)) tints.set(hex, new THREE.Color(hex)); return tints.get(hex); };
+function furniture(g, b, x, y, z) {
+  const dir = (b - FIRST_THING) & 3;
+  for (const [x0, y0, z0, x1, y1, z1, colour] of thingOf(b)[3]) {
+    const [ax, az] = turnPoint(x0 / 16, z0 / 16, dir), [bx, bz] = turnPoint(x1 / 16, z1 / 16, dir);
+    const lx = Math.min(ax, bx), lz = Math.min(az, bz), sx = Math.abs(bx - ax), sz = Math.abs(bz - az), ly = y0 / 16, sy = (y1 - y0) / 16;
+    const c = tint(colour);
+    for (const f of FACES) quad(g, f.v.map(([cx, cy, cz, u, v]) => [lx + cx * sx, ly + cy * sy, lz + cz * sz, u, v]), x, y, z, WHITE, f.l, null, c);
+  }
+}
 const AO = [.48, .66, .83, 1];
 
 // Darkens a corner by how many blocks crowd around it, which gives the world its depth.
@@ -33,13 +47,13 @@ function cube(g, x, y, z, tile, ox, oy, oz, size) {
 }
 
 function bucket() { return { pos: [], uv: [], col: [], idx: [] }; }
-function quad(g, corners, x, y, z, tile, light, shade) {
+function quad(g, corners, x, y, z, tile, light, shade, colour) {
   const [u0, v0, u1, v1] = tileUV(tile), n = g.pos.length / 3;
   for (const [cx, cy, cz, cu, cv] of corners) {
     g.pos.push(x + cx, y + cy, z + cz);
     g.uv.push(cu ? u1 : u0, cv ? v1 : v0);
     const l = light * (shade ? shade[(g.pos.length / 3 - 1) - n] : 1);
-    g.col.push(l, l, l);
+    if (colour) g.col.push(colour.r * l, colour.g * l, colour.b * l); else g.col.push(l, l, l);
   }
   // split the square along the brighter diagonal so shadows look even
   if (shade && shade[0] + shade[2] < shade[1] + shade[3]) g.idx.push(n + 1, n + 2, n + 3, n + 1, n + 3, n);
@@ -62,6 +76,7 @@ export function buildChunk(w, cx, cz) {
       for (let y = 0; y < SY; y++) {
         const b = w.get(x, y, z);
         if (b === BLOCK.AIR) continue;
+        if (isThing(b)) { furniture(solid, b, x, y, z); continue; }
         if (b === BLOCK.APPLE || b === BLOCK.ORANGE) {
           cube(solid, x, y, z, b, .28, .5, .28, .44);
           cube(solid, x, y, z, BLOCK.WOOD, .48, .93, .48, .06); // stalk

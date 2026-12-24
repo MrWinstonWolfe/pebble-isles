@@ -1,7 +1,7 @@
 import * as THREE from '../vendor/three.module.js';
 import { PLACES, portalSpots } from './places.js';
 
-function label(text) {
+export function label(text) {
   const c = document.createElement('canvas');
   c.width = 256; c.height = 64;
   const g = c.getContext('2d');

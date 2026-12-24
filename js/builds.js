@@ -1,5 +1,8 @@
 // Landscaping and buildings for the second batch of islands. Every design is made up for this game.
 import { BLOCK as B } from './world.js';
+import { THINGS, thingBlock } from './furniture.js';
+
+const thing = (name, dir = 0) => thingBlock(THINGS.findIndex(t => t[0] === name), dir);
 
 export const BUILDS = {
   dino(t) {
@@ -99,5 +102,77 @@ export const BUILDS = {
       else if (d > 27 && d <= 28) t.put(x, y + 1, z, (x + z) % 2 ? B.RED : B.SNOW);
     }
     for (let k = 0; k < 8; k++) t.put(67 + k, y, 48, k % 2 ? B.SNOW : B.BASALT);
+  },
+  monster(t) {
+    for (let i = 0; i < 26; i++) { const [x, z] = t.pick(31, 36), y = t.tower(x, z, 3, B.WOOD); t.ball(x, y + 1, z, 2, B.LEAVES); }
+    for (let i = 0; i < 420; i++) t.plant(...t.pick(12, 31), i % 7 ? B.TUFT : B.FLOWER); // long grass where monsters hide
+    // the monster den: a big stripy dome
+    for (let dx = -6; dx <= 6; dx++) for (let dz = -6; dz <= 6; dz++) for (let dy = 0; dy <= 6; dy++) {
+      const d = Math.hypot(dx, dy, dz);
+      if (d <= 6.3 && d > 5.1 && !(dx < -3 && Math.abs(dz) < 2 && dy < 4)) t.put(74 + dx, t.level + 1 + dy, 48 + dz, (dx + dz + 40) % 4 < 2 ? B.PURPLEW : B.YELLOW);
+    }
+    t.put(74, t.level + 1, 48, B.GLOW);
+  },
+  funfair(t) {
+    const y = t.level;
+    const stall = (x, z, a, c) => { // counter and striped roof
+      t.box(x, y + 1, z, x + 4, y + 1, z, B.PLANK);
+      for (const px of [x, x + 4]) t.box(px, y + 1, z + 3, px, y + 3, z + 3, B.WOOD);
+      for (let i = 0; i <= 4; i++) t.box(x + i, y + 4, z, x + i, y + 4, z + 3, i % 2 ? a : c);
+      t.put(x + 1, y + 2, z, thing('Teddy', 2)); t.put(x + 3, y + 2, z, thing('Present', 2));
+    };
+    stall(36, 70, B.RED, B.SNOW); stall(46, 70, B.BLUE, B.YELLOW); stall(56, 70, B.PURPLEW, B.SNOW);
+    // bouncy castle: a walled soft floor with turrets
+    t.box(22, y, 40, 32, y, 54, B.CANDY);
+    for (const [x, z] of [[22, 40], [32, 40], [22, 54], [32, 54]]) { t.box(x, y + 1, z, x, y + 4, z, B.YELLOW); t.put(x, y + 5, z, B.RED); }
+    for (let x = 23; x <= 31; x++) for (const z of [40, 54]) t.put(x, y + 1, z, x % 2 ? B.BLUE : B.RED);
+    for (let z = 41; z <= 53; z++) t.put(22, y + 1, z, z % 2 ? B.BLUE : B.RED);
+    // bunting poles
+    for (let i = 0; i < 16; i++) { const a = i * Math.PI / 8 + .2, x = Math.round(48 + Math.cos(a) * 31), z = Math.round(48 + Math.sin(a) * 31); t.box(x, t.top(x, z) + 1, z, x, t.top(x, z) + 4, z, B.CANE); t.ball(x, t.top(x, z) + 2, z, 1, [B.RED, B.BLUE, B.YELLOW, B.GREENW][i % 4]); }
+  },
+  christmas(t) {
+    const y = t.level;
+    // the great tree
+    t.box(71, y + 1, 47, 73, y + 4, 49, B.WOOD);
+    for (let k = 0; k < 14; k++) {
+      const r = Math.round(8 - k * .55);
+      for (let dx = -r; dx <= r; dx++) for (let dz = -r; dz <= r; dz++) if (Math.hypot(dx, dz) <= r + .3)
+        t.put(72 + dx, y + 4 + k, 48 + dz, Math.hypot(dx, dz) > r - 1 && (dx * 7 + dz * 3 + k * 5 + 200) % 11 === 0 ? [B.RED, B.BLUE, B.GLOW, B.YELLOW][(dx + dz + k + 40) % 4] : B.LEAVES);
+    }
+    t.put(72, y + 18, 48, B.GOLD); t.put(72, y + 19, 48, B.GLOW);
+    for (const [dx, dz, d] of [[-10, -3, 3], [-10, 0, 3], [-10, 3, 3], [-7, -8, 0], [-7, 8, 2], [0, 10, 2], [0, -10, 0]]) t.put(72 + dx, y + 1, 48 + dz, thing('Present', d));
+    // gingerbread house, ready to move into
+    t.box(24, y + 1, 40, 32, y + 5, 54, B.CHOC); t.box(25, y + 1, 41, 31, y + 5, 53, B.AIR);
+    t.box(32, y + 1, 46, 32, y + 3, 48, B.AIR); t.put(32, y + 1, 47, thing('Door', 1));
+    for (const z of [42, 43, 51, 52]) t.box(32, y + 2, z, 32, y + 3, z, B.GLASS);
+    for (let k = 0; k < 4; k++) t.box(23 + k, y + 6 + k, 39, 33 - k, y + 6 + k, 55, k % 2 ? B.SNOW : B.CANDY);
+    t.put(25, y + 1, 47, thing('Fireplace', 1)); t.put(25, y + 2, 45, thing('Stocking', 1)); t.put(25, y + 2, 49, thing('Stocking', 1));
+    t.put(28, y + 1, 51, thing('Xmas tree', 2)); t.put(28, y + 1, 43, thing('Table')); t.put(29, y + 1, 43, thing('Chair', 3));
+    // candy cane path and snowmen
+    for (let x = 37; x <= 59; x += 4) for (const z of [26, 70]) t.box(x, y + 1, z, x, y + 3, z, B.CANE);
+    for (const [x, z] of [[40, 72], [56, 72], [48, 22], [38, 24]]) t.put(x, y + 1, z, thing('Snowman', z > 48 ? 2 : 0));
+    for (let i = 0; i < 22; i++) { const [x, z] = t.pick(31, 35), h = t.tower(x, z, 4, B.WOOD); for (let k = 0; k < 3; k++) t.box(x - (2 - k), h - 1 + k, z - (2 - k), x + (2 - k), h - 1 + k, z + (2 - k), k === 2 ? B.SNOW : B.LEAVES, true); t.put(x, h + 2, z, B.SNOW); }
+  },
+  asteroid(t) {
+    const y = t.level;
+    // craters with shining crystals at the bottom
+    for (const [cx, cz, r] of [[72, 48, 7], [28, 34, 6], [30, 66, 6], [58, 74, 5]]) {
+      for (let dx = -r; dx <= r; dx++) for (let dz = -r; dz <= r; dz++) {
+        const d = Math.hypot(dx, dz);
+        if (d > r) continue;
+        const top = t.top(cx + dx, cz + dz), deep = Math.round((1 - d / (r + 1)) * 4);
+        for (let k = 0; k < deep; k++) t.put(cx + dx, top - k, cz + dz, B.AIR);
+        if (d < r - 2 && (dx * 5 + dz * 3 + 99) % 4 === 0) t.put(cx + dx, top - deep, cz + dz, (dx + dz) % 2 ? B.EMERALD : B.DIAMOND);
+      }
+    }
+    // floating rocks to hop across
+    for (const [x, z, h, r] of [[64, 30, 4, 3], [70, 24, 7, 3], [76, 20, 10, 2], [70, 68, 5, 3], [26, 50, 6, 3], [20, 44, 9, 2], [48, 78, 8, 3], [48, 16, 11, 3]]) {
+      for (let dx = -r; dx <= r; dx++) for (let dz = -r; dz <= r; dz++) {
+        const d = Math.hypot(dx, dz);
+        if (d <= r + .3) { t.put(x + dx, y + h, z + dz, B.MOONROCK); if (d < r - 1) t.put(x + dx, y + h - 1, z + dz, B.BASALT); }
+      }
+      t.put(x, y + h + 1, z, h > 8 ? B.CHEST : B.GLOW);
+    }
+    for (let i = 0; i < 90; i++) { const [x, z] = t.pick(2, 46); t.put(x, 39, z, B.GLOW); } // stars
   },
 };

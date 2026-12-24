@@ -1,4 +1,5 @@
 import { BUILDS } from './builds.js';
+import { THINGS, THING_END, thingBlock } from './furniture.js';
 
 export const SX = 96, SY = 40, SZ = 96, WATER_LEVEL = 8;
 
@@ -7,9 +8,10 @@ export const BLOCK = { AIR: 0, GRASS: 1, DIRT: 2, STONE: 3, SAND: 4, WOOD: 5, LE
   EMERALD: 21, DIAMOND: 22, APPLE: 23, ORANGE: 24, TUFT: 25,
   LAVA: 26, CANDY: 27, MINT: 28, CANE: 29, MOONROCK: 30, BASALT: 31, CORAL: 32, CHOC: 33,
   ORANGEW: 34, GREENW: 35, PURPLEW: 36 };
-export const BLOCK_COUNT = 37;
+export const BLOCK_COUNT = THING_END; // ordinary blocks, then household things
 
 const SOFT = new Set([BLOCK.AIR, BLOCK.WATER, BLOCK.FLOWER, BLOCK.APPLE, BLOCK.ORANGE, BLOCK.TUFT, BLOCK.LAVA]);
+THINGS.forEach(([, , soft], i) => { if (soft) for (let d = 0; d < 4; d++) SOFT.add(thingBlock(i, d)); });
 export const walkThrough = b => SOFT.has(b);
 
 function rng(seed) {
@@ -189,9 +191,11 @@ const SHAPES = {
   candy: { r: 36, sea: 4, liquid: BLOCK.WATER, flat: 11, top: BLOCK.CANDY, under: BLOCK.CHOC, hills: 6 },
   moon: { r: 200, sea: 4, liquid: 0, flat: 11, top: BLOCK.MOONROCK, under: BLOCK.MOONROCK, hills: 3 },
   lava: { r: 34, sea: 4, liquid: BLOCK.LAVA, flat: 11, top: BLOCK.BASALT, under: BLOCK.BASALT, hills: 4 },
+  asteroid: { r: 40, sea: 4, liquid: 0, flat: 29, top: BLOCK.MOONROCK, under: BLOCK.BASALT, hills: 4, built: true },
   ...Object.fromEntries(Object.entries({
     dino: [BLOCK.GRASS, BLOCK.DIRT, 4], snow: [BLOCK.SNOW, BLOCK.DIRT, 3], princess: [BLOCK.GRASS, BLOCK.DIRT, 0],
     farm: [BLOCK.GRASS, BLOCK.DIRT, 0], food: [BLOCK.GRASS, BLOCK.DIRT, 0], laser: [BLOCK.BASALT, BLOCK.BASALT, 0],
+    monster: [BLOCK.GRASS, BLOCK.DIRT, 5], funfair: [BLOCK.GRASS, BLOCK.DIRT, 0], christmas: [BLOCK.SNOW, BLOCK.DIRT, 0],
     giant: [BLOCK.GRASS, BLOCK.DIRT, 0], dragon: [BLOCK.GRASS, BLOCK.DIRT, 3], rainbow: [BLOCK.GRASS, BLOCK.DIRT, 0], car: [BLOCK.GRASS, BLOCK.DIRT, 0],
   }).map(([place, [top, under, hills]]) => [place, { r: 38, sea: 4, liquid: BLOCK.WATER, flat: 29, top, under, hills, built: true }])),
 };

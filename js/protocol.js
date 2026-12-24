@@ -1,7 +1,7 @@
 import { BLOCK_COUNT, SX, SY, SZ } from './world.js';
 import { PLACE_IDS } from './places.js';
 
-export const CRITTERS = 12;
+export const CRITTERS = 12, MONSTERS = 12;
 export const PET_COUNT = 9, CAR_COUNT = 6;
 
 const ABC = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // no I, O, 0, 1
@@ -30,6 +30,7 @@ export function validMessage(m) {
     case 'welcome': return Number.isInteger(m.seed) && Array.isArray(m.edits) && !!m.p && Array.isArray(m.friends);
     case 'heart': return int(m.id, 100);
     case 'catch': return int(m.id, CRITTERS);
+    case 'monster': return int(m.id, MONSTERS);
     case 'full': return true;
     default: return false;
   }

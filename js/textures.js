@@ -1,4 +1,5 @@
-import { BLOCK, BLOCK_COUNT } from './world.js';
+import { BLOCK } from './world.js';
+import { FIRST_THING, isThing } from './furniture.js';
 
 const S = 16, COLS = 8, ROWS = 5;
 const BASE = { 1: '#5fae3f', 2: '#866043', 3: '#82848a', 4: '#dfcf8e', 5: '#6f5030', 6: '#35792c', 7: '#b88a4f', 8: '#4a4a52',
@@ -8,7 +9,8 @@ const BASE = { 1: '#5fae3f', 2: '#866043', 3: '#82848a', 4: '#dfcf8e', 5: '#6f50
 export const NAMES = { 1: 'Grass', 2: 'Dirt', 3: 'Stone', 4: 'Sand', 5: 'Log', 6: 'Leaves', 7: 'Plank', 9: 'Gold', 11: 'Glass', 12: 'Brick',
   13: 'Red wool', 14: 'Blue wool', 15: 'Yellow wool', 16: 'Rainbow', 17: 'Glow', 19: 'Snow', 27: 'Pink candy', 28: 'Mint candy', 29: 'Candy cane', 30: 'Moon rock', 31: 'Black rock', 32: 'Coral', 33: 'Chocolate', 34: 'Orange wool', 35: 'Green wool', 36: 'Purple wool' };
 // tile numbers: one per block, plus grass side and log top
-const GRASS_SIDE = BLOCK_COUNT, LOG_TOP = BLOCK_COUNT + 1;
+const GRASS_SIDE = FIRST_THING, LOG_TOP = FIRST_THING + 1;
+export const WHITE = FIRST_THING + 2; // plain tile, coloured by the household things
 const ORES = { [BLOCK.GOLD]: ['#f7c51c', '#fff2a8'], [BLOCK.EMERALD]: ['#17c45a', '#b9ffd2'], [BLOCK.DIAMOND]: ['#37d8e0', '#e4ffff'] };
 
 function drawTile(g, tile) {
@@ -25,6 +27,7 @@ function drawTile(g, tile) {
     for (let x = 0; x < S; x += 2) { const h = 5 + Math.floor(rand() * 10); px(x, S - h, rand() < .5 ? BASE[b] : '#66b545', 1, h); }
     return;
   }
+  if (tile === WHITE) return px(0, 0, '#fff', S, S);
   px(0, 0, BASE[b] || '#000', S, S);
   for (let x = 0; x < S; x++) for (let y = 0; y < S; y++) {
     const v = rand(), strength = b === BLOCK.SNOW || b === BLOCK.SAND ? .5 : 1;
@@ -63,13 +66,15 @@ export function makeAtlas() {
   const atlas = document.createElement('canvas');
   atlas.width = COLS * S; atlas.height = ROWS * S;
   const g = atlas.getContext('2d');
-  for (let tile = 1; tile < BLOCK_COUNT + 2; tile++) {
+  for (let tile = 1; tile <= WHITE; tile++) {
     g.save(); g.translate((tile % COLS) * S, Math.floor(tile / COLS) * S); drawTile(g, tile); g.restore();
   }
   return atlas;
 }
 
 export function faceTile(b, dirY) {
+  if (isThing(b)) return BLOCK.PLANK; // bits that fly off furniture look like wood
+
   if (b === BLOCK.GRASS) return dirY > 0 ? BLOCK.GRASS : dirY < 0 ? BLOCK.DIRT : GRASS_SIDE;
   if (b === BLOCK.WOOD && dirY !== 0) return LOG_TOP;
   return b;

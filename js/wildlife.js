@@ -2,7 +2,7 @@
 import * as THREE from '../vendor/three.module.js';
 import { BLOCK, WATER_LEVEL } from './world.js';
 import { heart } from './creatures.js';
-import { CRITTERS } from './protocol.js';
+import { CRITTERS, MONSTERS } from './protocol.js';
 
 const flat = color => new THREE.MeshBasicMaterial({ color });
 function box(g, w, h, d, color, x, y, z) {
@@ -31,12 +31,32 @@ export const CRITTER_KINDS = [
 ];
 if (CRITTER_KINDS.length !== CRITTERS) throw new Error('creature count');
 
+// Monster Island's monsters. Also all made up for this game.
+const spikes = (g, color, y, n = 3) => { for (let i = 0; i < n; i++) box(g, .12, .22, .12, color, (i - (n - 1) / 2) * .2, y, 0); };
+export const MONSTER_KINDS = [
+  ['Emberox', 'walk', g => { legs(g, '#8a2a1a', [-.22, .22], [-.2, .2], .2); box(g, .7, .5, .75, '#e8542a', 0, .45, 0); box(g, .5, .4, .35, '#f5852a', 0, .75, .4); for (const s of [-1, 1]) box(g, .09, .3, .09, '#f4ecd8', s * .2, 1.05, .4); spikes(g, '#ffe14d', .8); eyes(g, .13, .8, .59); }],
+  ['Splashby', 'hop', g => { box(g, .65, .6, .6, '#2f9be8', 0, .35, 0); box(g, .45, .2, .4, '#6fd0ff', 0, .75, 0); box(g, .14, .3, .14, '#bfe4ff', 0, .98, 0); for (const s of [-1, 1]) box(g, .3, .1, .35, '#1f70c0', s * .42, .12, .15); eyes(g, .15, .5, .31, .16); }],
+  ['Sproutle', 'walk', g => { legs(g, '#5a8a2a', [-.16, .16], [0], .2); box(g, .5, .55, .45, '#8fd06a', 0, .46, 0); for (const s of [-1, 1]) box(g, .4, .08, .25, '#2f8f3a', s * .22, .92, 0).rotation.z = s * .5; box(g, .08, .2, .08, '#6b4a30', 0, .84, 0); eyes(g, .12, .55, .24); }],
+  ['Zappet', 'hop', g => { box(g, .45, .45, .45, '#4a3a8a', 0, .4, 0); for (const [x, y] of [[.3, .75], [.18, .95], [-.3, .75], [-.18, .95]]) box(g, .14, .24, .1, '#38ffd0', x, y, 0); box(g, .5, .08, .5, '#38ffd0', 0, .3, 0); legs(g, '#4a3a8a', [-.12, .12], [0], .18); eyes(g, .11, .48, .24); }],
+  ['Boo-bean', 'float', g => { box(g, .5, .7, .45, '#e8e0ff', 0, .6, 0); for (const x of [-.16, 0, .16]) box(g, .12, .2, .4, '#e8e0ff', x, .18, 0); for (const s of [-1, 1]) box(g, .1, .16, .04, '#2a1a4a', s * .11, .72, .24); box(g, .14, .14, .04, '#ff6fa5', 0, .5, .24); }],
+  ['Frostnib', 'walk', g => { legs(g, '#6fa8d8', [-.18, .18], [-.16, .16], .18); box(g, .55, .4, .65, '#d4f0ff', 0, .38, 0); box(g, .4, .35, .3, '#ffffff', 0, .68, .32); for (const s of [-1, 1]) box(g, .14, .34, .08, '#8fd0ff', s * .16, 1, .3); box(g, .16, .16, .45, '#8fd0ff', 0, .5, -.5); eyes(g, .1, .72, .48); }],
+  ['Rockroll', 'walk', g => { box(g, .75, .7, .7, '#8c8578', 0, .4, 0); box(g, .5, .2, .5, '#a8a092', 0, .85, 0); for (const s of [-1, 1]) box(g, .28, .28, .3, '#6f6a60', s * .5, .3, .1); box(g, .3, .06, .04, '#22222a', 0, .3, .36); eyes(g, .15, .55, .36); }],
+  ['Twiggle', 'hop', g => { box(g, .18, .8, .18, '#9a6a3a', 0, .55, 0); box(g, .5, .35, .35, '#b88a4f', 0, 1.05, 0); for (const s of [-1, 1]) { box(g, .35, .08, .08, '#9a6a3a', s * .25, .7, 0); box(g, .18, .18, .08, '#4cb85a', s * .42, .8, 0); } legs(g, '#6b4a30', [-.1, .1], [0], .2); eyes(g, .12, 1.08, .19); }],
+  ['Jellypuff', 'float', g => { box(g, .6, .4, .6, '#ff8fd0', 0, .8, 0); box(g, .4, .15, .4, '#ffc2e4', 0, 1.07, 0); for (const x of [-.2, 0, .2]) for (const z of [-.18, .18]) box(g, .08, .4, .08, '#ffc2e4', x, .42, z); eyes(g, .13, .82, .31); }],
+  ['Cogbug', 'walk', g => { box(g, .6, .3, .7, '#c8a22c', 0, .35, 0); box(g, .4, .15, .4, '#f2cc33', 0, .57, 0); box(g, .1, .2, .1, '#8c93ad', 0, .73, 0); box(g, .3, .08, .08, '#8c93ad', 0, .84, 0); for (const s of [-1, 1]) for (const z of [-.22, 0, .22]) box(g, .25, .06, .06, '#4a4a52', s * .4, .18, z); eyes(g, .15, .4, .36); }],
+  ['Moonmoth', 'float', g => { box(g, .2, .5, .2, '#2a2a5a', 0, .7, 0); for (const s of [-1, 1]) { box(g, .55, .5, .05, '#4a5ad8', s * .38, .85, 0); box(g, .35, .3, .05, '#8a7aff', s * .28, .45, 0); box(g, .14, .14, .07, '#ffe14d', s * .45, .9, 0); box(g, .03, .28, .03, '#ffe14d', s * .07, 1.08, 0); } eyes(g, .06, .85, .11, .08); }],
+  ['Goldwing', 'float', g => { box(g, .45, .4, .6, '#f7c51c', 0, .75, 0); box(g, .32, .3, .3, '#ffe14d', 0, 1.05, .35); box(g, .1, .08, .2, '#f5852a', 0, 1, .58); for (const s of [-1, 1]) box(g, .7, .08, .4, '#fff2a8', s * .55, .85, -.05).rotation.z = s * .35; box(g, .2, .08, .5, '#f5852a', 0, .7, -.5); eyes(g, .1, 1.1, .51, .09); }],
+];
+if (MONSTER_KINDS.length !== MONSTERS) throw new Error('monster count');
+
 const hash = (seed, i) => Math.imul(seed + i * 977 + 13, 2654435761) >>> 0;
 
 // Homes come from the untouched world and wandering from the clock, so both players see the same ones.
-export function spawnCritters(world, scene) {
-  return CRITTER_KINDS.map(([name, gait, build], id) => {
-    const angle = id / CRITTERS * Math.PI * 2 + (hash(world.seed, id) % 40) / 100;
+export const spawnCritters = (world, scene) => spawnKinds(CRITTER_KINDS, world, scene);
+export const spawnMonsters = (world, scene) => spawnKinds(MONSTER_KINDS, world, scene).map(m => ({ ...m, monster: true, reach: .9 }));
+function spawnKinds(kinds, world, scene) {
+  return kinds.map(([name, gait, build], id) => {
+    const angle = id / kinds.length * Math.PI * 2 + (hash(world.seed, id) % 40) / 100;
     const d = 12 + (hash(world.seed, id + 50) >>> 8) % 12;
     const x = Math.floor(48 + Math.cos(angle) * d), z = Math.floor(48 + Math.sin(angle) * d);
     const mesh = new THREE.Group();
@@ -87,14 +107,58 @@ function makeShark() {
   return { g, tail };
 }
 
+// puffer fish, turtles, jellyfish and seahorses
+const OTHERS = [
+  g => { box(g, .5, .45, .5, '#f2cc33', 0, 0, 0); for (const [x, y] of [[0, .3], [.32, 0], [-.32, 0], [0, -.3]]) box(g, .08, .08, .08, '#c8862a', x, y, 0); eyes(g, .12, .06, .26); },
+  g => { box(g, .7, .25, .85, '#3f8f4a', 0, .05, 0); box(g, .5, .12, .6, '#2f6b36', 0, .22, 0); box(g, .3, .22, .3, '#8fd06a', 0, 0, .55); for (const s of [-1, 1]) for (const z of [-.3, .3]) box(g, .35, .07, .18, '#8fd06a', s * .5, -.08, z); eyes(g, .09, .06, .71, .08); },
+  g => { box(g, .45, .25, .45, '#ff9fce', 0, .2, 0); for (const x of [-.14, 0, .14]) for (const z of [-.14, .14]) box(g, .05, .45, .05, '#ffd3ea', x, -.15, z); eyes(g, .1, .2, .23, .07); },
+  g => { box(g, .14, .5, .2, '#f5852a', 0, 0, 0); box(g, .16, .18, .36, '#f5852a', 0, .32, .08); box(g, .14, .14, .24, '#f5852a', 0, -.3, .06); box(g, .1, .1, .1, '#f5852a', 0, -.3, .2); box(g, .05, .24, .12, '#ffe14d', 0, .05, -.14); eyes(g, .09, .36, .18, .07); },
+];
+const makeOther = i => { const g = new THREE.Group(); OTHERS[i](g); return { g, tail: new THREE.Group() }; };
+
+export function spawnOctopuses(world, scene) {
+  return ['#c04ad0', '#e5484d', '#f5852a', '#3a6fc8'].map((colour, id) => {
+    const g = new THREE.Group();
+    box(g, 1.1, .9, 1.1, colour, 0, .75, 0); box(g, .8, .35, .8, colour, 0, 1.35, 0);
+    eyes(g, .27, .75, .56, .28);
+    box(g, .3, .08, .05, '#3a1030', 0, .42, .57);
+    const arms = Array.from({ length: 8 }, (_, k) => {
+      const arm = new THREE.Group(); arm.rotation.y = k * Math.PI / 4;
+      const joints = [];
+      let at = arm;
+      for (let j = 0; j < 4; j++) {
+        const joint = new THREE.Group(); joint.position.z = j ? .42 : .4; joint.position.y = j ? 0 : .35;
+        box(joint, .3 - j * .055, .24 - j * .045, .46, colour, 0, 0, .21);
+        box(joint, .1, .04, .1, '#ffd3ea', 0, -.13 + j * .022, .2);
+        at.add(joint); at = joint; joints.push(joint);
+      }
+      g.add(arm);
+      return joints;
+    });
+    g.scale.setScalar(id ? 1.3 : 2);
+    const love = heart(); love.visible = false; love.position.y = 2.2; g.add(love);
+    scene.add(g);
+    const a = id * Math.PI / 2 + .6, r = 27 + (id % 2) * 3;
+    return { id, name: 'Octopus', resident: true, tall: id ? 1 : 1.6, reach: id ? 1.2 : 2, mesh: g, heart: love,
+      swim(t) {
+        const s = a + Math.sin(t * .15 + id) * .5;
+        g.position.set(48 + Math.cos(s) * r, WATER_LEVEL - .9 + Math.sin(t * .7 + id) * .5, 48 + Math.sin(s) * r);
+        g.rotation.y = Math.atan2(-Math.cos(s), -Math.sin(s)); // looking at the beach
+        arms.forEach((joints, k) => joints.forEach((j, n) => j.rotation.x = Math.sin(t * 2.2 + k + n * .9) * .38 - (n ? 0 : .15)));
+      } };
+  });
+}
+
 export function spawnSea(world, scene) {
   const list = [];
-  for (let i = 0; i < 46; i++) {
+  for (let i = 0; i < 96; i++) {
     const shark = i < 5, h = hash(world.seed, i);
-    const { g, tail } = shark ? makeShark() : makeFish(FISH[i % FISH.length]);
+    const other = i >= 72 ? i % 4 : -1;
+    const { g, tail } = shark ? makeShark() : other < 0 ? makeFish(FISH[i % FISH.length]) : makeOther(other);
+    if (!shark && other < 0 && i % 9 === 0) g.scale.setScalar(2); // some big ones
     scene.add(g);
     // fish swim round the island in little schools, sharks further out
-    const radius = shark ? 27 + i * 2.4 : 19 + (i % 7) * 2.5 + (h % 10) / 10;
+    const radius = shark ? 27 + i * 2.4 : 19 + (i % 7) * 2.5 + (i % 13) * .4 + (h % 10) / 10;
     const depth = shark ? WATER_LEVEL - .1 : 4 + (h >>> 8) % 40 / 10;
     list.push({ shark, mesh: g, tail, radius, depth, angle: shark ? i * 1.26 : (i % 7) * .9 + (i % 4) * .08, speed: (shark ? 2.6 : 1.4) / radius * (shark && i % 2 ? -1 : 1), pos: null, rest: 0 });
   }
@@ -125,6 +189,7 @@ export function moveSea(list, world, now, dt, player, canChase) {
       f.mesh.rotation.y = Math.atan2(dx, dz);
     }
     f.mesh.position.set(f.pos.x, f.pos.y, f.pos.z);
+    f.mesh.visible = Math.hypot(f.pos.x - player.x, f.pos.z - player.z) < 40; // saves work on tablets
     f.tail.rotation.y = Math.sin(t * (f.shark ? 6 : 12) + f.angle) * .4;
     if (chasing && Math.hypot(player.x - f.pos.x, player.z - f.pos.z) < 1.4 && Math.abs(player.y + .5 - f.pos.y) < 2.2) { bumped = true; f.rest = 6; }
   }

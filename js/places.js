@@ -19,6 +19,10 @@ export const PLACES = {
   dragon: { name: 'Dragon Island', colour: '#d8303a', sky: '#f2b88a', fog: '#f8d8c0', sea: '#3a6a9a', hello: 'Dragon Island! Look up!' },
   rainbow: { name: 'Rainbow Island', colour: '#ff5ad8', sky: '#b8ecff', fog: '#e0f6ff', sea: '#40b8e0', hello: 'Rainbow Island!' },
   car: { name: 'Car Island', colour: '#e5484d', sky: '#9fd0ff', fog: '#d0e8ff', sea: '#3f8fe0', hello: 'Car Island! Tap a car to drive it.' },
+  monster: { name: 'Monster Island', colour: '#ffd21f', sky: '#c4ecff', fog: '#e4f6ff', sea: '#3fa0e0', hello: 'Monster Island! Tap a monster to throw a ball.' },
+  funfair: { name: 'Funfair Island', colour: '#ff4f6d', sky: '#ffc9a8', fog: '#ffe4d4', sea: '#4a90d8', hello: 'Funfair! Tap a ticket stand to go on a ride.' },
+  christmas: { name: 'Christmas Island', colour: '#18a050', sky: '#1b2a55', fog: '#3a4a78', sea: '#24508a', hello: 'Merry Christmas! Open the presents and ride the sleigh.' },
+  asteroid: { name: 'Asteroid Island', colour: '#8a7aff', sky: '#05061a', fog: '#0c0e2a', sea: null, hello: 'Asteroid Island! Jump high and ride the rocket.' },
 };
 export const PLACE_IDS = Object.keys(PLACES);
 
@@ -70,7 +74,7 @@ function openSpots(w, names, cx, cz, floor, ring) {
 
 export function portalSpots(world) {
   const here = PLACE_IDS.filter(p => p !== world.place), s = world.spawn;
-  const out = openSpots(world, here, s.x, s.z, s.y, 11);
+  const out = openSpots(world, here, s.x, s.z, s.y, world.place === 'home' || world.place === 'shark' ? 11 : 16);
   for (const isle of world.extraIsles) out.push(...openSpots(world, here, isle.x, isle.z, world.ground(isle.x, isle.z) + 1, 9));
   return out;
 }
