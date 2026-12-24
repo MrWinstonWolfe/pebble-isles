@@ -58,3 +58,19 @@ body.touching #hint { display: none; }
 body.touching #held { right: auto; left: 50%; bottom: 76px; font-size: 44px; transform: translateX(-50%); }
 /* small screens: smaller top buttons, so they stay on one row */
 @media (max-width: 950px) { #top { gap: 3px; } #top button { font-size: 12px; padding: 5px 6px; border-width: 2px; } }
+/* Chomper Island: hearts, shield and heal */
+#combat { position: fixed; left: 50%; bottom: 96px; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 6px; pointer-events: none; }
+#combat .row { align-items: center; flex-wrap: nowrap; }
+#combat button { pointer-events: auto; background: rgba(0,0,0,.5); white-space: nowrap; }
+#combat button.wait { opacity: .45; }
+#armoured { font-size: 13px; font-weight: bold; background: rgba(0,0,0,.4); border-radius: 8px; padding: 2px 8px; white-space: nowrap; }
+#hearts { display: flex; gap: 1px; white-space: nowrap; }
+#hearts i { font-style: normal; font-size: 26px; line-height: 1; color: rgba(0,0,0,.45); text-shadow: 0 0 2px #fff; }
+#hearts i.full { color: #ff3b56; }
+#hearts i.half { background: linear-gradient(90deg, #ff3b56 50%, rgba(0,0,0,.45) 50%); -webkit-background-clip: text; background-clip: text; color: transparent; text-shadow: none; }
+body.ouch::after { content: ''; position: fixed; inset: 0; box-shadow: inset 0 0 90px 30px rgba(230,30,60,.75); pointer-events: none; }
+/* touch screens: hearts along the top, buttons beside the other controls, the middle left clear */
+body.touching #combat { top: 0; bottom: 0; left: 0; right: 0; transform: none; }
+body.touching #hearts { position: absolute; top: calc(max(8px, env(safe-area-inset-top)) + 46px); left: 50%; transform: translateX(-50%); }
+body.touching #combat .row { position: absolute; right: 210px; bottom: 80px; }
+body.touching #combat button { min-height: 62px; }

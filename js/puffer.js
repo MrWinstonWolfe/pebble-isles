@@ -9,7 +9,7 @@ const NOTICE = 10, CLOSE = 1.6, ESCAPE = 3, SWELL = 1.5, AWAY = 20;
 export const newPuffer = home => ({ home: { ...home }, ...home, swell: 0, gone: 0, facing: 0 });
 
 // the ground it would stand on one step away: a block up or a few down, never water or a roof
-function footing(w, x, y, z) {
+export function footing(w, x, y, z) {
   const bx = Math.floor(x), bz = Math.floor(z), by = Math.floor(y);
   for (let h = by + 1; h >= by - 2; h--) {
     const under = w.get(bx, h - 1, bz);

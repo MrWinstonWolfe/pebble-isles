@@ -130,6 +130,25 @@ export const BUILDS = {
     // bunting poles
     for (let i = 0; i < 16; i++) { const a = i * Math.PI / 8 + .2, x = Math.round(48 + Math.cos(a) * 31), z = Math.round(48 + Math.sin(a) * 31); t.box(x, t.top(x, z) + 1, z, x, t.top(x, z) + 4, z, B.CANE); t.ball(x, t.top(x, z) + 2, z, 1, [B.RED, B.BLUE, B.YELLOW, B.GREENW][i % 4]); }
   },
+  chomper(t) {
+    const y = t.level;
+    // four lamp posts mark the camp, where chompers never come
+    for (const [x, z] of [[42, 42], [54, 42], [42, 54], [54, 54]]) { t.box(x, y + 1, z, x, y + 3, z, B.WOOD); t.put(x, y + 4, z, B.GLOW); }
+    // broken castle walls to hide behind
+    for (let i = 0; i < 14; i++) {
+      const a = i * Math.PI / 7 + .25, x = Math.round(48 + Math.cos(a) * 23), z = Math.round(48 + Math.sin(a) * 23), across = Math.abs(Math.cos(a)) > .7;
+      for (let k = -2; k <= 2; k++) t.box(x + (across ? 0 : k), y + 1, z + (across ? k : 0), x + (across ? 0 : k), y + 1 + ((i + k + 8) % 3), z + (across ? k : 0), B.STONE);
+    }
+    // watch towers
+    for (const [x, z] of [[76, 48], [20, 48]]) {
+      for (const [a, b] of [[-2, -2], [-2, 2], [2, -2], [2, 2]]) t.box(x + a, y + 1, z + b, x + a, y + 7, z + b, B.BRICK);
+      t.box(x - 2, y + 5, z - 2, x + 2, y + 5, z + 2, B.PLANK);
+      t.put(x, y + 6, z, B.CHEST); t.put(x, y + 8, z, B.GLOW);
+      for (let k = 1; k <= 4; k++) t.box(x - 1, y + k, z + 7 - k, x, y + k, z + 7 - k, B.PLANK);
+    }
+    for (let i = 0; i < 40; i++) { const [x, z] = t.pick(27, 33), h = t.tower(x, z, 2 + (i % 3), B.WOOD); t.ball(x, h + 1, z, 2, B.LEAVES); }
+    for (let i = 0; i < 260; i++) t.plant(...t.pick(10, 33), i % 5 ? B.TUFT : B.FLOWER);
+  },
   christmas(t) {
     const y = t.level;
     // the great tree

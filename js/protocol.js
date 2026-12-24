@@ -24,7 +24,9 @@ export function validMessage(m) {
   if (!m || typeof m !== 'object') return false;
   switch (m.t) {
     case 'set': return place(m.w) && int(m.x, SX) && int(m.y, SY) && int(m.z, SZ) && int(m.b, BLOCK_COUNT);
-    case 'pos': return place(m.w) && (m.pet === undefined || int(m.pet, PET_COUNT)) && (m.ride === undefined || int(m.ride, CAR_COUNT)) && num(m.x) && num(m.y) && num(m.z) && num(m.yaw) && int(m.look, LOOKS);
+    case 'mobs': return Array.isArray(m.list) && m.list.length <= 8 && m.list.every(a => Array.isArray(a) && a.length === 8 && a.every(num));
+    case 'swat': return int(m.id, 8) && int(m.d, 2);
+    case 'pos': return place(m.w) && (m.g === undefined || int(m.g, 16)) && (m.pet === undefined || int(m.pet, PET_COUNT)) && (m.ride === undefined || int(m.ride, CAR_COUNT)) && num(m.x) && num(m.y) && num(m.z) && num(m.yaw) && int(m.look, LOOKS);
     case 'event': return EVENTS.includes(m.id) && (m.key === undefined || int(m.key, SX * SY * SZ));
     case 'progress': return !!m.p && typeof m.p === 'object';
     case 'welcome': return Number.isInteger(m.seed) && Array.isArray(m.edits) && !!m.p && Array.isArray(m.friends);

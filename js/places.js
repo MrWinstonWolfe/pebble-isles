@@ -22,6 +22,7 @@ export const PLACES = {
   monster: { name: 'Monster Island', colour: '#ffd21f', sky: '#c4ecff', fog: '#e4f6ff', sea: '#3fa0e0', hello: 'Monster Island! Tap a monster to throw a ball.' },
   funfair: { name: 'Funfair Island', colour: '#ff4f6d', sky: '#ffc9a8', fog: '#ffe4d4', sea: '#4a90d8', hello: 'Funfair! Tap a ticket stand to go on a ride.' },
   christmas: { name: 'Christmas Island', colour: '#18a050', sky: '#1b2a55', fog: '#3a4a78', sea: '#24508a', hello: 'Merry Christmas! Open the presents and ride the sleigh.' },
+  chomper: { name: 'Chomper Island', colour: '#2f8f3a', sky: '#f6c9a0', fog: '#fbe0c4', sea: '#2f7a8a', hello: 'Chomper Island! Grab your sword, shield and armour.' },
   asteroid: { name: 'Asteroid Island', colour: '#8a7aff', sky: '#05061a', fog: '#0c0e2a', sea: null, hello: 'Asteroid Island! Jump high and ride the rocket.' },
 };
 export const PLACE_IDS = Object.keys(PLACES);

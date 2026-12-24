@@ -13,10 +13,11 @@ import { spawnPuffer, drawPuffer, creep, denSpots } from './puffer.js';
 import { PLACES, PLACE_IDS, inPortal } from './places.js';
 import { spawnCritters, spawnMonsters, spawnOctopuses, moveCritters, spawnSea, moveSea } from './wildlife.js';
 import { TOOLS, toolOf, plan, BLOCK_TOOLS, TOOL_BLOCKS } from './tools.js';
+import { COUNT, MAX, HEAL, HEAL_WAIT, newMobs, stalk, swat, biteFor, pack, unpack, spawnChomper, drawChomper, makeStands, makeArms, dress } from './chomper.js';
 import { THINGS, isThing, thingOf, thingBlock, facing } from './furniture.js';
 import { makeFun } from './fun.js';
 import { makeRides, onBouncyCastle } from './rides.js';
-import { makePortals } from './portals.js';
+import { makePortals, label } from './portals.js';
 import { CRITTERS, MONSTERS } from './protocol.js';
 import { spawnResidents, makeScenery, PETS, makePet, movePet, makeCar } from './extras.js';
 
@@ -77,6 +78,10 @@ let puffers = [], sea = [], portals = null, armed = false, underwater = false, s
 let tool = null, monsters = new Set(), rides = null, onRide = null, octopuses = [], fishing = false, throwing = false;
 const FISH = 'pebble-isles-fish';
 const fun = makeFun(scene);
+// Chomper Island: the monsters belong to the host's game; each device looks after its own child's hearts
+const GEAR = 'pebble-isles-gear';
+let mobs = null, mobViews = [], stands = [], gear = {}, hearts = MAX, healWait = 0, shieldHeld = false, lastBite = 0;
+const arms = makeArms(camera);
 const dirty = new Set(); // chunks waiting to be redrawn
 const PET = 'pebble-isles-pet';
 let petKind = 0, myPet = null, riding = -1, myCar = null, theirPet = null, theirCar = null;
@@ -138,11 +143,14 @@ function loadWorld(newSeed, edits, places) {
   stored = { home: edits };
   for (const p of PLACE_IDS) if (p !== 'home' && Array.isArray(places?.[p])) stored[p] = places[p];
   worlds = new Map();
+  mobs = null;
   show('home');
 }
 function show(next) {
   for (const a of [...animals, ...puffers]) scene.remove(a.mesh);
   for (const f of sea) scene.remove(f.mesh);
+  for (const v of mobViews) scene.remove(v.mesh);
+  for (const s of stands) scene.remove(s.mesh);
   portals?.remove();
   scenery?.remove();
   rides?.remove();
@@ -166,6 +174,13 @@ function show(next) {
   animals.push(...scenery.cars, ...rides.stands, ...octopuses);
   sea = place === 'shark' ? spawnSea(world, scene) : [];
   portals = makePortals(world, scene);
+  const chompers = place === 'chomper';
+  mobViews = chompers ? Array.from({ length: COUNT }, () => spawnChomper(scene)) : [];
+  stands = chompers ? makeStands(world, scene, label) : [];
+  if (chompers) { mobs ||= newMobs(world); for (const m of mobs) m.seen = m.bites; hearts = MAX; healWait = 0; }
+  $('combat').hidden = !chompers;
+  shieldHeld = false;
+  drawHearts();
   const look = PLACES[place];
   scene.background.set(look.sky); scene.fog.color.set(look.fog); scene.fog.near = 50; scene.fog.far = 120;
   underwater = false;
@@ -179,6 +194,93 @@ function show(next) {
   $('bag-monsters').parentElement.hidden = place !== 'monster';
   $('bag-fish').parentElement.hidden = place !== 'shark' && !(mode === 'tool' && tool === 'rod');
 }
+// ---------- Chomper Island ----------
+function drawHearts() {
+  $('hearts').replaceChildren(...Array.from({ length: MAX / 2 }, (_, i) => {
+    const h = document.createElement('i');
+    h.textContent = '\u2665';
+    h.className = hearts >= i * 2 + 2 ? 'full' : hearts === i * 2 + 1 ? 'half' : '';
+    return h;
+  }));
+  $('armoured').hidden = !gear.armour;
+  $('shieldBtn').hidden = !gear.shield;
+}
+const shielding = () => !!gear.shield && (shieldHeld || keys.has('KeyE'));
+const gearBits = () => place === 'chomper' ? (gear.armour ? 1 : 0) | (gear.sword ? 2 : 0) | (gear.shield ? 4 : 0) | (shielding() ? 8 : 0) : 0;
+function wear(stand) {
+  play('treasure');
+  if (gear[stand.gear]) return toast(`You already have your ${stand.name.toLowerCase()}.`, 1400);
+  gear[stand.gear] = true;
+  store.set(GEAR, gear);
+  drawHearts();
+  toast({ armour: 'Armour on! Bites hurt half as much.', sword: 'You have a sword! Tap a chomper to swing.', shield: 'You have a shield! Hold Shield (or the E key) to block.' }[stand.gear], 3500);
+}
+function popped(m) {
+  fun.boom(new THREE.Vector3(m.x, m.y + .8, m.z));
+  play('boom');
+}
+function attack(m) {
+  if (!gear.sword) return toast('You need a sword! Get one from the camp.', 2000);
+  if (Math.hypot(m.x - player.x, m.z - player.z) > 4) return toast('Too far away!', 900);
+  arms.swing(); play('dig');
+  if (role === 'guest') return net.send({ t: 'swat', id: m.id, d: 1 });
+  if (swat(m, world, player, 1) === 'popped') { popped(m); toast('BOOM!', 1200); }
+}
+function bitten(m) {
+  if (onRide || flying) return;
+  const hurt = biteFor(player, m, { armour: gear.armour, shield: shielding() });
+  if (!hurt) return;
+  if (hurt === 'blocked') {
+    play('place'); toast('Blocked!', 900);
+    if (role === 'guest') net.send({ t: 'swat', id: m.id, d: 0 }); else swat(m, world, player, 0);
+    return;
+  }
+  hearts = Math.max(0, hearts - hurt);
+  lastBite = performance.now();
+  play('chomp');
+  document.body.classList.add('ouch'); setTimeout(() => document.body.classList.remove('ouch'), 250);
+  if (hearts) toast('OUCH!', 800);
+  else { hearts = MAX; respawn(); toast('The chompers got you! Back to camp with full hearts.', 3500); }
+  drawHearts();
+}
+function heal() {
+  if (hearts >= MAX) return toast('Your hearts are full!', 1000);
+  if (healWait > 0) return toast('Still munching... wait a moment.', 900);
+  hearts = Math.min(MAX, hearts + HEAL);
+  healWait = HEAL_WAIT;
+  play('friend'); toast('Yum! A healing apple. \u{1F34E}', 1200);
+  drawHearts();
+}
+// runs every frame: the host moves the chompers, both devices draw them and feel their bites
+function moveMobs(dt) {
+  healWait = Math.max(0, healWait - dt);
+  $('healBtn').classList.toggle('wait', healWait > 0);
+  const friendHere = !!partner && partner.target.w === 'chomper';
+  if (role !== 'guest' && playing && (place === 'chomper' || friendHere)) {
+    mobs ||= newMobs(worldFor('chomper'));
+    const here = [];
+    if (place === 'chomper' && !flying) here.push(player);
+    if (friendHere) here.push(partner.target);
+    for (const m of mobs) stalk(m, worldFor('chomper'), here, dt);
+  }
+  if (place !== 'chomper' || !mobs) return;
+  const t = performance.now() / 1000;
+  mobs.forEach((m, i) => {
+    if (m.bites !== m.seen) { m.seen = m.bites; if (playing) bitten(m); }
+    drawChomper(mobViews[i], m, t);
+  });
+  for (const s of stands) s.item.rotation.y = gear[s.gear] ? 0 : s.item.rotation.y + dt;
+}
+function onMobs(list) {
+  mobs ||= newMobs(worldFor('chomper'));
+  list.forEach((a, i) => {
+    const m = mobs[i];
+    if (!m) return;
+    const was = m.gone;
+    unpack(m, a);
+    if (place === 'chomper' && !was && m.gone) popped(m);
+  });
+}
 function respawn() {
   Object.assign(player, { x: world.spawn.x, y: world.spawn.y, z: world.spawn.z, yaw: -Math.PI / 2, pitch: -.05 });
   // if someone has built over the start, appear on top
@@ -186,6 +288,7 @@ function respawn() {
   // at home, look towards the nearest portal
   const near = place === 'home' && portals?.spots.slice(0, PLACE_IDS.length - 1).sort((a, b) => Math.hypot(a.x - player.x, a.z - player.z) - Math.hypot(b.x - player.x, b.z - player.z))[0];
   if (near) player.yaw = Math.atan2(player.x - near.x, player.z - near.z);
+  if (place === 'chomper') player.yaw = -Math.PI / 2; // facing the sword, shield and armour
   vy = 0; armed = false;
   onRide = null;
   ride(-1);
@@ -405,6 +508,8 @@ function useTool(nx, ny) {
   changes.forEach(([x, y, z, b], i) => change(x, y, z, b, i > 0));
 }
 function befriend(a) {
+  if (a.mob) return attack(a.mob);
+  if (a.gear) return wear(a);
   if (a.funride) { play('star'); onRide = a; $('getout').hidden = false; return toast(`${a.name}! Press Get out to hop off.`, 3000); }
   if (a.monster) return catchMonster(a);
   if (a.car) { play('place'); ride(a.colour); Object.assign(player, { x: a.mesh.position.x, y: a.mesh.position.y + .05, z: a.mesh.position.z }); a.mesh.visible = false; return toast('Vroom! Press Get out to stop driving.', 3000); }
@@ -425,7 +530,8 @@ function aim(nx, ny) {
   const o = ray.ray.origin, d = ray.ray.direction;
   const hit = raycast(world, o, d, REACH);
   let animal = null, best = hit ? hit.t + .5 : REACH;
-  for (const a of [...animals, ...puffers]) {
+  const chompers = mobViews.map((v, i) => ({ mesh: v.mesh, tall: .8, reach: .9, mob: mobs[i] }));
+  for (const a of [...animals, ...puffers, ...stands, ...chompers]) {
     const centre = a.mesh.position.clone(); centre.y += a.tall;
     const along = centre.clone().sub(o).dot(d);
     if (a.mesh.visible && along > 0 && along < best && ray.ray.distanceToPoint(centre) < (a.reach || .7)) { animal = a; best = along; }
@@ -465,7 +571,7 @@ function onPosition(m) {
   if (!partner || partner.look !== m.look) addPartner(m.look);
   const w = m.w || 'home';
   if (w !== partner.target.w) partner.mesh.position.set(m.x, m.y, m.z); // no gliding across after a portal
-  Object.assign(partner.target, { x: m.x, y: m.y, z: m.z, yaw: m.yaw, w, pet: m.pet || 0, ride: m.ride ?? -1 });
+  Object.assign(partner.target, { x: m.x, y: m.y, z: m.z, yaw: m.yaw, w, pet: m.pet || 0, ride: m.ride ?? -1, g: m.g || 0 });
 }
 
 function caught(id) {
@@ -481,7 +587,10 @@ function caughtMonster(id) {
 }
 function hostMessage(m) {
   if (m.t === 'pos') onPosition(m);
-  else if (m.t === 'set') {
+  else if (m.t === 'swat') {
+    const c = mobs?.[m.id];
+    if (c && partner?.target.w === 'chomper' && swat(c, worldFor('chomper'), partner.target, m.d) === 'popped' && place === 'chomper') popped(c);
+  } else if (m.t === 'set') {
     const w = m.w || 'home', was = worldFor(w).get(m.x, m.y, m.z);
     const allowed = m.b === BLOCK.AIR ? was !== BLOCK.AIR && was !== BLOCK.BEDROCK : unlockedBlocks(progress).includes(m.b) || isThing(m.b) || TOOL_BLOCKS.has(m.b);
     if (allowed && applyBlock(m.x, m.y, m.z, m.b, w)) { score(was, m.b, m.y); saveSoon(); }
@@ -520,6 +629,7 @@ function guestMessage(m) {
     toast('You joined your friend!');
   } else if (!world) return;
   else if (m.t === 'pos') onPosition(m);
+  else if (m.t === 'mobs') onMobs(m.list);
   else if (m.t === 'set') applyBlock(m.x, m.y, m.z, m.b, m.w || 'home');
   else if (m.t === 'heart') { friends.add(m.id); if (place === 'home' && animals[m.id]) animals[m.id].heart.visible = true; }
   else if (m.t === 'catch') caught(m.id);
@@ -616,13 +726,14 @@ addEventListener('keydown', e => {
   keys.add(e.code);
   if (e.code === 'Space') e.preventDefault();
   if (e.code === 'KeyF' && !e.repeat) setFly(!flying);
+  if (e.code === 'KeyH' && !e.repeat && place === 'chomper') heal();
   if (e.code === 'KeyT' && !e.repeat) { document.exitPointerLock?.(); showPanel(panel === 'tools' ? '' : 'tools'); }
   const n = e.code.startsWith('Digit') ? +e.code.slice(5) - 1 : -1;
   const blocks = unlockedBlocks(progress);
   if (n >= 0 && n < blocks.length) choose(blocks[n]);
 });
 addEventListener('keyup', e => keys.delete(e.code));
-addEventListener('blur', () => { keys.clear(); jumpHeld = downHeld = false; });
+addEventListener('blur', () => { keys.clear(); jumpHeld = downHeld = shieldHeld = false; });
 addEventListener('wheel', e => {
   if (!playing || e.target.closest('#panel, #bar')) return;
   const blocks = unlockedBlocks(progress);
@@ -691,6 +802,9 @@ const hold = (id, set) => {
 };
 hold('jump', v => jumpHeld = v);
 hold('down', v => downHeld = v);
+hold('shieldBtn', v => shieldHeld = v);
+$('healBtn').addEventListener('pointerdown', e => { e.preventDefault(); heal(); });
+gear = store.get(GEAR) || {};
 $('fly').addEventListener('pointerdown', e => { e.preventDefault(); setFly(!flying); });
 $('mode').addEventListener('pointerdown', e => { e.preventDefault(); setMode(mode === 'dig' ? 'build' : mode === 'build' && tool ? 'tool' : 'dig'); });
 
@@ -788,6 +902,7 @@ function castShadows() {
   const things = [];
   for (const a of animals) if (a.mesh.visible && !a.funride && !a.car && a.name !== 'Octopus') { const p = a.mesh.position; things.push({ x: p.x, y: p.y, z: p.z, r: footprint(a.mesh) }); }
   for (const p of puffers) if (p.mesh.visible) things.push({ x: p.x, y: p.y, z: p.z, r: .65 });
+  for (const v of mobViews) if (v.mesh.visible) { const p = v.mesh.position; things.push({ x: p.x, y: p.y, z: p.z, r: .7 }); }
   if (playing && !onRide) things.push({ ...player, r: .55 });
   for (const m of [partner?.mesh, myPet, theirPet]) if (m?.visible) things.push({ x: m.position.x, y: m.position.y, z: m.position.z, r: footprint(m) });
   shadows.update(things, (x, y, z) => {
@@ -819,6 +934,7 @@ function movePartner(dt) {
     m.rotation.y = t.yaw + Math.PI;
     m.visible = t.w === place;
     m.scale.setScalar(place === 'giant' ? .55 : 1);
+    dress(m, t.w === 'chomper' ? t.g : 0);
     theirPet = follower(theirPet, m.visible && PETS[t.pet]?.[1] ? t.pet : -1, makePet);
     if (theirPet) movePet(theirPet, t, dt, performance.now(), place === 'giant');
     theirCar = follower(theirCar, m.visible && t.ride >= 0 ? t.ride : -1, makeCar);
@@ -831,7 +947,8 @@ function movePartner(dt) {
 setInterval(() => {
   if (playing && net && performance.now() - lastSent > 80) {
     lastSent = performance.now();
-    net.send({ t: 'pos', w: place, pet: petKind, ...(riding < 0 ? {} : { ride: riding }), x: player.x, y: player.y, z: player.z, yaw: player.yaw, look });
+    net.send({ t: 'pos', w: place, pet: petKind, ...(riding < 0 ? {} : { ride: riding }), x: player.x, y: player.y, z: player.z, yaw: player.yaw, look, g: gearBits() });
+    if (role === 'host' && mobs && partner?.target.w === 'chomper') net.send({ t: 'mobs', list: mobs.map(pack) });
   }
 }, 100);
 
@@ -857,6 +974,8 @@ function frame(now) {
     const clock = (Date.now() % 1e7) / 1000;
     for (const o of octopuses) o.swim(clock);
     movePuffers(step);
+    moveMobs(step);
+    arms.update(step, playing && place === 'chomper' && !!gear.sword, playing && place === 'chomper' && !!gear.shield, shielding());
     waves.update(now);
     breatheFire(clock);
     fun.update(step);
@@ -865,7 +984,7 @@ function frame(now) {
     portals.update(now);
     if (!playing) moveSea(sea, world, Date.now(), .016, player, false);
     particles.update(step);
-    hand.visible(playing);
+    hand.visible(playing && !(place === 'chomper' && gear.sword && mode === 'dig'));
     if (playing) update(dt);
     else {
       // slow fly-around behind the title screen
@@ -882,4 +1001,4 @@ function frame(now) {
 loadWorld(store.get(SAVE)?.seed ?? 2024, store.get(SAVE)?.edits ?? [], store.get(SAVE)?.places);
 requestAnimationFrame(frame);
 
-window.pebble = { travel, state: () => ({ place, found: found.size, role, playing, player: { ...player }, progress: { ...progress }, partner: partner && { ...partner.target }, code, edits: world.edits().length }), act, change, goHome: respawn, teleport: (x, y, z) => Object.assign(player, { x, y, z }), useTool, pickTool: k => { tool = k; setMode('tool'); }, pickThing: i => { choose(thingBlock(i)); setMode('build'); }, monsters: () => monsters.size, onRide: () => onRide?.name || null, board: n => befriend(rides.stands[n]), look: (yaw, pitch) => Object.assign(player, { yaw, pitch }), get world() { return world; }, setPet, ride: () => riding, get creatures() { return animals.map(a => ({ id: a.id, name: a.name, x: a.mesh.position.x, y: a.mesh.position.y, z: a.mesh.position.z })); } };
+window.pebble = { travel, combat: () => ({ hearts, gear: { ...gear }, mobs: mobs && mobs.map(pack) }), heal, shield: v => shieldHeld = v, wear: i => wear(stands[i]), attack: i => attack(mobs[i]), state: () => ({ place, found: found.size, role, playing, player: { ...player }, progress: { ...progress }, partner: partner && { ...partner.target }, code, edits: world.edits().length }), act, change, goHome: respawn, teleport: (x, y, z) => Object.assign(player, { x, y, z }), useTool, pickTool: k => { tool = k; setMode('tool'); }, pickThing: i => { choose(thingBlock(i)); setMode('build'); }, monsters: () => monsters.size, onRide: () => onRide?.name || null, board: n => befriend(rides.stands[n]), look: (yaw, pitch) => Object.assign(player, { yaw, pitch }), get world() { return world; }, setPet, ride: () => riding, get creatures() { return animals.map(a => ({ id: a.id, name: a.name, x: a.mesh.position.x, y: a.mesh.position.y, z: a.mesh.position.z })); } };

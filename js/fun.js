@@ -35,6 +35,12 @@ export function makeFun(scene) {
       v.y += .5 * 12 * time;
       spark(from, v, colour, time, size, 12, then);
     },
+    // a cartoon explosion: a flash, fire and smoke
+    boom(at) {
+      spark(at, new THREE.Vector3(), '#fff6c0', .12, 1.7);
+      for (let i = 0; i < 60; i++) spark(at, new THREE.Vector3().randomDirection().multiplyScalar(3 + Math.random() * 5), any(FIRE), .35 + Math.random() * .3, .16 + Math.random() * .24, 6);
+      for (let i = 0; i < 18; i++) spark(at, new THREE.Vector3(spread(3), 1 + Math.random() * 2.5, spread(3)), any(['#6a6a72', '#8a8a92', '#57c95a']), .7 + Math.random() * .5, .2 + Math.random() * .3);
+    },
     pop(at, colour) { for (let i = 0; i < 16; i++) spark(at, new THREE.Vector3(spread(5), Math.random() * 4, spread(5)), colour, .5, .1, 9); },
     update(dt) {
       for (let i = live.length - 1; i >= 0; i--) {
