@@ -8,7 +8,8 @@ import { buildChunk, CHUNK } from './mesh.js';
 import { CHARACTERS, faceCanvas, makeAvatar, spawnAnimals, moveAnimals } from './creatures.js';
 import { host, join } from './net.js';
 import { play, setSound } from './sound.js';
-import { makeSky, makeParticles, makeHand } from './effects.js';
+import { makeSky, makeWater, makeShadows, makeParticles, makeHand } from './effects.js';
+import { spawnPuffer, drawPuffer, creep, denSpots } from './puffer.js';
 import { PLACES, PLACE_IDS, inPortal } from './places.js';
 import { spawnCritters, spawnMonsters, spawnOctopuses, moveCritters, spawnSea, moveSea } from './wildlife.js';
 import { TOOLS, toolOf, plan, BLOCK_TOOLS, TOOL_BLOCKS } from './tools.js';
@@ -39,13 +40,14 @@ addEventListener('resize', resize); resize();
 
 const atlas = makeAtlas();
 const tex = new THREE.CanvasTexture(atlas);
-tex.magFilter = tex.minFilter = THREE.NearestFilter;
+tex.magFilter = THREE.NearestFilter;
+tex.minFilter = THREE.NearestMipmapNearestFilter; // stops the finer detail sparkling far away
 tex.colorSpace = THREE.SRGBColorSpace;
-tex.generateMipmaps = false;
 const solidMat = new THREE.MeshBasicMaterial({ map: tex, vertexColors: true, alphaTest: .5 });
 const waterMat = new THREE.MeshBasicMaterial({ map: tex, vertexColors: true, transparent: true, opacity: .65, depthWrite: false, side: THREE.DoubleSide }); // seen from below when diving
 const seaMat = new THREE.MeshBasicMaterial({ color: '#3f8fe0', transparent: true, opacity: .75, depthWrite: false, side: THREE.DoubleSide });
 const seaStrips = [];
+const waves = makeWater(seaMat, waterMat);
 
 // endless sea around the islands
 {
@@ -53,13 +55,14 @@ const seaStrips = [];
     const m = new THREE.Mesh(new THREE.PlaneGeometry(w, d), seaMat);
     seaStrips.push(m);
     m.rotation.x = -Math.PI / 2; m.position.set(x, WATER_LEVEL + .85, z); scene.add(m);
+    waves.fit(m);
   };
   strip(SX / 2, -150, 600, 300); strip(SX / 2, SZ + 150, 600, 300); strip(-150, SZ / 2, 300, SZ); strip(SX + 150, SZ / 2, 300, SZ);
 }
 const highlight = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(1.01, 1.01, 1.01)), new THREE.LineBasicMaterial({ color: '#000' }));
 highlight.visible = false;
 scene.add(highlight);
-const sky = makeSky(scene), particles = makeParticles(scene, atlas), hand = makeHand(camera, atlas);
+const sky = makeSky(scene), shadows = makeShadows(scene), particles = makeParticles(scene, atlas), hand = makeHand(camera, atlas);
 scene.add(camera);
 
 // ---------- state ----------
@@ -70,7 +73,7 @@ const player = { x: 0, y: 0, z: 0, yaw: Math.PI / 2, pitch: -.15 };
 const chunks = new Map();
 // every place keeps its own world; saved ones are only built when somebody goes there
 let worlds = new Map(), stored = {}, found = new Set(), place = 'home';
-let sea = [], portals = null, armed = false, underwater = false, scenery = null;
+let puffers = [], sea = [], portals = null, armed = false, underwater = false, scenery = null;
 let tool = null, monsters = new Set(), rides = null, onRide = null, octopuses = [], fishing = false, throwing = false;
 const FISH = 'pebble-isles-fish';
 const fun = makeFun(scene);
@@ -138,7 +141,7 @@ function loadWorld(newSeed, edits, places) {
   show('home');
 }
 function show(next) {
-  for (const a of animals) scene.remove(a.mesh);
+  for (const a of [...animals, ...puffers]) scene.remove(a.mesh);
   for (const f of sea) scene.remove(f.mesh);
   portals?.remove();
   scenery?.remove();
@@ -154,6 +157,10 @@ function show(next) {
   scenery = makeScenery(world, scene);
   animals = place === 'home' ? spawnAnimals(pristine(), scene) : place === 'critter' ? spawnCritters(pristine(), scene) : place === 'monster' ? spawnMonsters(pristine(), scene) : spawnResidents(pristine(), scene);
   for (const a of animals) a.heart.visible = place === 'home' ? friends.has(a.id) : place === 'critter' ? found.has(a.id) : place === 'monster' && monsters.has(a.id);
+  // puffer pops live at home and on Monster Island, where catching one completes the set
+  const untouched = place === 'home' || place === 'monster' ? pristine() : null;
+  puffers = untouched ? denSpots(untouched, place === 'home' ? 3 : 1).map(([x, z]) => spawnPuffer(untouched, scene, MONSTERS - 1, x, z)) : [];
+  for (const p of puffers) p.heart.visible = monsters.has(p.id);
   rides = makeRides(world, scene);
   octopuses = place === 'shark' ? spawnOctopuses(world, scene) : [];
   animals.push(...scenery.cars, ...rides.stands, ...octopuses);
@@ -165,7 +172,9 @@ function show(next) {
   for (const m of seaStrips) m.visible = !!look.sea;
   if (look.sea) seaMat.color.set(look.sea);
   seaMat.opacity = place === 'lava' ? 1 : .75;
-  sky.show(!['moon', 'lava', 'laser', 'asteroid', 'christmas'].includes(place), !['moon', 'laser', 'asteroid', 'christmas'].includes(place));
+  const night = ['moon', 'laser', 'asteroid', 'christmas'].includes(place);
+  sky.set(look, { cloudy: !night && place !== 'lava', sunny: !night, night });
+  sky.show(true);
   $('bag-found').parentElement.hidden = place !== 'critter';
   $('bag-monsters').parentElement.hidden = place !== 'monster';
   $('bag-fish').parentElement.hidden = place !== 'shark' && !(mode === 'tool' && tool === 'rod');
@@ -359,9 +368,11 @@ function catchMonster(a) {
   fun.lob(camera.position.clone().add(new THREE.Vector3(0, -.3, 0)), target, '#ff3b6b', .3, at => {
     throwing = false;
     fun.pop(at, '#ffffff');
-    if (place !== 'monster') return;
+    const puffer = a.id === MONSTERS - 1;
+    if (place !== 'monster' && !puffer) return;
     if (Math.random() < .25) return toast(`Oh! ${a.name} jumped out. Try again!`, 2000);
     monsters.add(a.id); a.heart.visible = true;
+    if (puffer) { a.swell = 0; a.gone = 20; } // popped into the ball
     play('treasure');
     toast(monsters.size === MONSTERS ? `You caught all ${MONSTERS} monsters!` : `Gotcha! ${a.name} - ${monsters.size} of ${MONSTERS}`, 3500);
     net?.send({ t: 'monster', id: a.id });
@@ -414,7 +425,7 @@ function aim(nx, ny) {
   const o = ray.ray.origin, d = ray.ray.direction;
   const hit = raycast(world, o, d, REACH);
   let animal = null, best = hit ? hit.t + .5 : REACH;
-  for (const a of animals) {
+  for (const a of [...animals, ...puffers]) {
     const centre = a.mesh.position.clone(); centre.y += a.tall;
     const along = centre.clone().sub(o).dot(d);
     if (a.mesh.visible && along > 0 && along < best && ray.ray.distanceToPoint(centre) < (a.reach || .7)) { animal = a; best = along; }
@@ -464,7 +475,8 @@ function caught(id) {
 }
 function caughtMonster(id) {
   monsters.add(id);
-  if (place === 'monster' && animals[id]) animals[id].heart.visible = true;
+  if (id === MONSTERS - 1) for (const p of puffers) p.heart.visible = true;
+  else if (place === 'monster' && animals[id]) animals[id].heart.visible = true;
   updateStars();
 }
 function hostMessage(m) {
@@ -756,11 +768,49 @@ function update(dt) {
     underwater = under;
     scene.fog.color.set(under ? '#1d6fb8' : PLACES[place].fog); scene.fog.near = under ? 2 : 50; scene.fog.far = under ? 34 : 120;
     scene.background.set(under ? '#1d6fb8' : PLACES[place].sky);
+    sky.show(!under);
   }
   const gate = portals.spots.find(p => inPortal(p, player));
   if (!gate) armed = true;
   else if (armed) travel(gate.to);
   movePartner(dt);
+}
+// a shadow a little wider than whatever casts it, measured once
+function footprint(mesh) {
+  if (!mesh.userData.shadow) {
+    const size = new THREE.Box3().setFromObject(mesh).getSize(new THREE.Vector3());
+    mesh.userData.shadow = Math.min(2, Math.max(.3, (size.x + size.z) * .4));
+  }
+  return mesh.userData.shadow;
+}
+// what casts a shadow, and the floor it falls on
+function castShadows() {
+  const things = [];
+  for (const a of animals) if (a.mesh.visible && !a.funride && !a.car && a.name !== 'Octopus') { const p = a.mesh.position; things.push({ x: p.x, y: p.y, z: p.z, r: footprint(a.mesh) }); }
+  for (const p of puffers) if (p.mesh.visible) things.push({ x: p.x, y: p.y, z: p.z, r: .65 });
+  if (playing && !onRide) things.push({ ...player, r: .55 });
+  for (const m of [partner?.mesh, myPet, theirPet]) if (m?.visible) things.push({ x: m.position.x, y: m.position.y, z: m.position.z, r: footprint(m) });
+  shadows.update(things, (x, y, z) => {
+    for (let h = Math.floor(y + .2); h > y - 4 && h > 0; h--) {
+      const under = world.get(Math.floor(x), h - 1, Math.floor(z));
+      if (under === BLOCK.WATER) return null;
+      if (!walkThrough(under)) return h;
+    }
+    return null;
+  });
+}
+function movePuffers(dt) {
+  for (const p of puffers) {
+    // it only chases a child on foot, but always finds its way home after popping
+    const did = p.gone > 0 || (playing && !flying && !onRide && riding < 0) ? creep(p, world, player, dt) : null;
+    if (did === 'hiss') { play('hiss'); toast('Ssssss! A Puffer Pop! Run!', 1500); }
+    if (did === 'pop') {
+      play('popped'); vy = 8;
+      for (const colour of ['#ff8a2a', '#ffe14d', '#ff6fa5', '#38ffd0', '#8b5fd6']) fun.pop(new THREE.Vector3(p.x, p.y + .7, p.z), colour);
+      toast('POP! Confetti everywhere!', 2200);
+    }
+    drawPuffer(p, performance.now() / 1000);
+  }
 }
 function movePartner(dt) {
   if (partner) {
@@ -806,13 +856,14 @@ function frame(now) {
     rides.update(Date.now());
     const clock = (Date.now() % 1e7) / 1000;
     for (const o of octopuses) o.swim(clock);
+    movePuffers(step);
+    waves.update(now);
     breatheFire(clock);
     fun.update(step);
     for (const k of dirty) rebuild(...k.split(',').map(Number));
     dirty.clear();
     portals.update(now);
     if (!playing) moveSea(sea, world, Date.now(), .016, player, false);
-    sky.update(now);
     particles.update(step);
     hand.visible(playing);
     if (playing) update(dt);
@@ -822,6 +873,8 @@ function frame(now) {
       camera.position.set(34 + Math.sin(a) * 34, 32, 48 + Math.cos(a) * 34);
       camera.lookAt(34, 12, 48);
     }
+    castShadows();
+    sky.update(now, camera.position);
     renderer.render(scene, camera);
   }
   requestAnimationFrame(frame);

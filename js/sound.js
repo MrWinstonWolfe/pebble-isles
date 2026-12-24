@@ -15,6 +15,8 @@ export function play(name) {
     else if (name === 'place') tone(300, 0, .09, 'triangle', .14, 420);
     else if (name === 'friend') [660, 880, 990].forEach((f, i) => tone(f, i * .09, .15, 'sine', .12));
     else if (name === 'treasure') [520, 660, 780, 1040].forEach((f, i) => tone(f, i * .08, .2, 'triangle', .12));
+    else if (name === 'hiss') [0, .2, .4, .6, .8].forEach((at, i) => tone(1500 + i * 200, at, .18, 'sawtooth', .025, 2400 + i * 200));
+    else if (name === 'popped') { tone(500, 0, .18, 'square', .09, 60); [700, 900, 1200].forEach((f, i) => tone(f, .1 + i * .07, .14, 'triangle', .1)); }
     else if (name === 'star') [523, 659, 784, 1047, 784, 1047].forEach((f, i) => tone(f, i * .11, .22, 'square', .06));
   } catch { /* no sound on this device */ }
 }

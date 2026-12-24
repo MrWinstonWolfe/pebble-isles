@@ -1,7 +1,7 @@
 import { BLOCK } from './world.js';
 import { FIRST_THING, isThing } from './furniture.js';
 
-const S = 16, COLS = 8, ROWS = 5;
+const S = 32, COLS = 8, ROWS = 5; // tiles are drawn on a 16 grid, then given finer detail
 const BASE = { 1: '#5fae3f', 2: '#866043', 3: '#82848a', 4: '#dfcf8e', 5: '#6f5030', 6: '#35792c', 7: '#b88a4f', 8: '#4a4a52',
   9: '#82848a', 10: '#a86b2b', 11: '#cdefff', 12: '#a4503c', 13: '#c93c3c', 14: '#3a6fc8', 15: '#e8c22c', 16: '#ffffff', 17: '#f4d06a',
   18: '#3a7fd8', 19: '#f1f6fc', 20: '#ff6fa5', 21: '#82848a', 22: '#82848a', 23: '#d8303a', 24: '#f28a1e', 25: '#4f9a35',
@@ -13,9 +13,10 @@ const GRASS_SIDE = FIRST_THING, LOG_TOP = FIRST_THING + 1;
 export const WHITE = FIRST_THING + 2; // plain tile, coloured by the household things
 const ORES = { [BLOCK.GOLD]: ['#f7c51c', '#fff2a8'], [BLOCK.EMERALD]: ['#17c45a', '#b9ffd2'], [BLOCK.DIAMOND]: ['#37d8e0', '#e4ffff'] };
 
-function drawTile(g, tile) {
+function drawBase(g, tile) {
   const b = tile === GRASS_SIDE ? BLOCK.DIRT : tile === LOG_TOP ? BLOCK.PLANK : tile;
   const px = (x, y, c, w = 1, h = 1) => { g.fillStyle = c; g.fillRect(x, y, w, h); };
+  const S = 16;
   // the same speckle every time for a given tile
   let seed = tile * 7919 + 17;
   const rand = () => (seed = (seed * 48271) % 2147483647) / 2147483647;
@@ -60,6 +61,39 @@ function drawTile(g, tile) {
   if (tile === GRASS_SIDE) {
     for (let x = 0; x < S; x++) { const h = 3 + Math.floor(rand() * 3); px(x, 0, BASE[1], 1, h); if (rand() < .4) px(x, 1, '#4f9a35'); px(x, h, 'rgba(0,0,0,.2)'); }
   }
+}
+
+// the finer half of each picture: grain, blades, cracks and soft edges
+function drawDetail(g, tile) {
+  const b = tile === GRASS_SIDE ? BLOCK.DIRT : tile === LOG_TOP ? BLOCK.PLANK : tile;
+  if ([BLOCK.FLOWER, BLOCK.TUFT, BLOCK.APPLE, BLOCK.ORANGE, BLOCK.GLASS, WHITE].includes(tile)) return;
+  const px = (x, y, c, w = 1, h = 1) => { g.fillStyle = c; g.fillRect(x, y, w, h); };
+  let seed = tile * 4421 + 5;
+  const rand = () => (seed = (seed * 48271) % 2147483647) / 2147483647;
+  const at = n => Math.floor(rand() * n);
+  for (let i = 0; i < 170; i++) px(at(S), at(S), rand() < .5 ? 'rgba(0,0,0,.09)' : 'rgba(255,255,255,.1)');
+  if (b === BLOCK.GRASS) for (let i = 0; i < 44; i++) { const x = at(S), y = at(S - 4); px(x, y, rand() < .5 ? '#80cd55' : '#48902f', 1, 2 + at(3)); }
+  if (tile === GRASS_SIDE) for (let x = 0; x < S; x++) if (rand() < .6) px(x, 5 + at(4), rand() < .5 ? '#5fae3f' : '#4a9031', 1, 2 + at(4));
+  if (b === BLOCK.STONE || b === BLOCK.MOONROCK || b === BLOCK.BEDROCK) for (let i = 0; i < 4; i++) {
+    let x = at(S), y = at(S - 8);
+    for (let j = 0; j < 9; j++) { px(x, y, 'rgba(0,0,0,.28)'); px(x, y + 1, 'rgba(255,255,255,.18)'); x += 1; y += at(3) - 1; }
+  }
+  if (b === BLOCK.DIRT) for (let i = 0; i < 12; i++) { const x = at(S - 3), y = at(S - 3); px(x, y, 'rgba(255,255,255,.2)', 2, 1); px(x, y + 1, 'rgba(0,0,0,.25)', 3, 1); }
+  if (b === BLOCK.WOOD || (b === BLOCK.PLANK && tile !== LOG_TOP)) for (let i = 0; i < 16; i++) b === BLOCK.WOOD ? px(at(S), at(S - 8), 'rgba(0,0,0,.2)', 1, 4 + at(8)) : px(at(S - 8), at(S), 'rgba(0,0,0,.16)', 4 + at(8), 1);
+  if (b === BLOCK.PLANK && tile !== LOG_TOP) for (let y = 2; y < S; y += 8) { px(3, y, 'rgba(0,0,0,.4)', 2, 2); px(S - 5, y, 'rgba(0,0,0,.4)', 2, 2); }
+  if (b === BLOCK.SAND) for (let y = 5; y < S; y += 9) for (let x = 0; x < S; x++) px(x, y + Math.round(Math.sin((x + tile) / 4) * 2), 'rgba(160,130,60,.22)');
+  if (b === BLOCK.LEAVES) for (let i = 0; i < 30; i++) { const x = at(S - 2), y = at(S - 2); px(x, y, '#6dbb4a', 2, 1); px(x + 1, y + 1, '#24601f', 2, 1); }
+  if (b === BLOCK.SNOW) for (let i = 0; i < 14; i++) px(at(S), at(S), '#ffffff', 2, 2);
+  // light along the top and left, shade along the bottom and right
+  if (b !== BLOCK.LAVA && b !== 18 && tile !== GRASS_SIDE) {
+    const soft = b === BLOCK.GRASS || b === BLOCK.SAND || b === BLOCK.SNOW || b === BLOCK.LEAVES ? .5 : 1;
+    px(0, 0, `rgba(255,255,255,${.2 * soft})`, S, 1); px(0, 1, `rgba(255,255,255,${.14 * soft})`, 1, S - 1);
+    px(0, S - 1, `rgba(0,0,0,${.18 * soft})`, S, 1); px(S - 1, 1, `rgba(0,0,0,${.12 * soft})`, 1, S - 2);
+  }
+}
+function drawTile(g, tile) {
+  g.save(); g.scale(S / 16, S / 16); drawBase(g, tile); g.restore();
+  drawDetail(g, tile);
 }
 
 export function makeAtlas() {

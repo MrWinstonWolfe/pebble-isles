@@ -1,7 +1,7 @@
 import { BLOCK_COUNT, SX, SY, SZ } from './world.js';
 import { PLACE_IDS } from './places.js';
 
-export const CRITTERS = 12, MONSTERS = 12;
+export const CRITTERS = 12, MONSTERS = 13; // the twelve in wildlife.js and the Puffer Pop
 export const PET_COUNT = 9, CAR_COUNT = 6;
 
 const ABC = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // no I, O, 0, 1

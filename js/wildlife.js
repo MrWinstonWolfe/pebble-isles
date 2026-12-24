@@ -47,7 +47,7 @@ export const MONSTER_KINDS = [
   ['Moonmoth', 'float', g => { box(g, .2, .5, .2, '#2a2a5a', 0, .7, 0); for (const s of [-1, 1]) { box(g, .55, .5, .05, '#4a5ad8', s * .38, .85, 0); box(g, .35, .3, .05, '#8a7aff', s * .28, .45, 0); box(g, .14, .14, .07, '#ffe14d', s * .45, .9, 0); box(g, .03, .28, .03, '#ffe14d', s * .07, 1.08, 0); } eyes(g, .06, .85, .11, .08); }],
   ['Goldwing', 'float', g => { box(g, .45, .4, .6, '#f7c51c', 0, .75, 0); box(g, .32, .3, .3, '#ffe14d', 0, 1.05, .35); box(g, .1, .08, .2, '#f5852a', 0, 1, .58); for (const s of [-1, 1]) box(g, .7, .08, .4, '#fff2a8', s * .55, .85, -.05).rotation.z = s * .35; box(g, .2, .08, .5, '#f5852a', 0, .7, -.5); eyes(g, .1, 1.1, .51, .09); }],
 ];
-if (MONSTER_KINDS.length !== MONSTERS) throw new Error('monster count');
+if (MONSTER_KINDS.length !== MONSTERS - 1) throw new Error('monster count');
 
 const hash = (seed, i) => Math.imul(seed + i * 977 + 13, 2654435761) >>> 0;
 
