@@ -4,11 +4,11 @@ import { isThing, thingBlock, FIRST_THING, THINGS } from './furniture.js';
 
 // key, name, picture, what to tell the child
 export const TOOLS = [
-  ['pickaxe', 'Big pickaxe', '⛏️', 'Tap to dig a big square'],
-  ['shovel', 'Shovel', '\u{1F944}', 'Tap to scoop a flat patch'],
-  ['drill', 'Drill', '\u{1F529}', 'Tap to drill straight down'],
-  ['axe', 'Axe', '\u{1F332}', 'Tap a tree to chop it all down'],
-  ['boom', 'Boom bubble', '\u{1F4A5}', 'Tap to clear a big hole'],
+  ['pickaxe', 'Pickaxe', '⛏️', 'Tap to dig one block'],
+  ['shovel', 'Shovel', '\u{1F944}', 'Tap to scoop one block'],
+  ['drill', 'Drill', '\u{1F529}', 'Tap to drill out one block'],
+  ['axe', 'Axe', '\u{1F332}', 'Tap a tree to chop one piece'],
+  ['boom', 'Boom bubble', '\u{1F4A5}', 'Tap to pop one block'],
   ['wall', 'Wall hammer', '\u{1F528}', 'Tap to put up a wall'],
   ['floor', 'Floor roller', '\u{1F9F1}', 'Tap to lay a floor'],
   ['tower', 'Tower stick', '\u{1F5FC}', 'Tap to build a tall tower'],
@@ -55,23 +55,9 @@ export function plan(key, w, hit, { yaw = 0, block = B.PLANK } = {}) {
   const [rx, rz] = [-fz, fx]; // to the right
   const each = (n, f) => { for (let a = -n; a <= n; a++) for (let b = -n; b <= n; b++) f(a, b); };
 
-  if (key === 'pickaxe') for (let a = -1; a <= 1; a++) for (let h = -1; h <= 1; h++) dig(x + rx * a, y + h, z + rz * a);
-  else if (key === 'shovel') each(1, (a, b) => dig(x + a, y, z + b));
-  else if (key === 'drill') for (let d = 0; d < 6; d++) dig(x, y - d, z);
-  else if (key === 'boom') each(1, (a, b) => { for (let h = -1; h <= 1; h++) dig(x + a, y + h, z + b); });
-  else if (key === 'axe') {
-    const tree = b => b === B.WOOD || b === B.LEAVES || b === B.APPLE || b === B.ORANGE || b === B.CANE;
-    if (!tree(w.get(x, y, z))) return out;
-    const queue = [[x, y, z]];
-    set(x, y, z, B.AIR);
-    for (let i = 0; i < queue.length && out.length < 140; i++) {
-      const [cx, cy, cz] = queue[i];
-      for (const [dx, dy, dz] of [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]]) {
-        const n = [cx + dx, cy + dy, cz + dz];
-        if (tree(w.get(...n)) && !seen.has(n.join()) && out.length < 140) { set(...n, B.AIR); queue.push(n); }
-      }
-    }
-  } else if (key === 'wall') for (let a = -2; a <= 2; a++) for (let h = 0; h < 3; h++) fill(at.x + rx * a, at.y + h, at.z + rz * a, block);
+  if (key === 'pickaxe' || key === 'shovel' || key === 'drill' || key === 'boom') dig(x, y, z); // one block a tap
+  else if (key === 'axe') { if ([B.WOOD, B.LEAVES, B.APPLE, B.ORANGE, B.CANE].includes(w.get(x, y, z))) set(x, y, z, B.AIR); }
+  else if (key === 'wall') for (let a = -2; a <= 2; a++) for (let h = 0; h < 3; h++) fill(at.x + rx * a, at.y + h, at.z + rz * a, block);
   else if (key === 'floor') each(2, (a, b) => fill(at.x + a, at.y, at.z + b, block));
   else if (key === 'tower') for (let h = 0; h < 8; h++) fill(at.x, at.y + h, at.z, block);
   else if (key === 'house') {
