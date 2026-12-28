@@ -192,6 +192,8 @@ const SHAPES = {
   moon: { r: 200, sea: 4, liquid: 0, flat: 11, top: BLOCK.MOONROCK, under: BLOCK.MOONROCK, hills: 3 },
   lava: { r: 34, sea: 4, liquid: BLOCK.LAVA, flat: 11, top: BLOCK.BASALT, under: BLOCK.BASALT, hills: 4 },
   asteroid: { r: 40, sea: 4, liquid: 0, flat: 29, top: BLOCK.MOONROCK, under: BLOCK.BASALT, hills: 4, built: true },
+  // no ground of its own: the build raises a rock out of the sea
+  skyhouse: { r: 0, sea: 4, liquid: BLOCK.WATER, flat: 29, top: BLOCK.SAND, under: BLOCK.SAND, built: true },
   ...Object.fromEntries(Object.entries({
     dino: [BLOCK.GRASS, BLOCK.DIRT, 4], snow: [BLOCK.SNOW, BLOCK.DIRT, 3], princess: [BLOCK.GRASS, BLOCK.DIRT, 0],
     farm: [BLOCK.GRASS, BLOCK.DIRT, 0], food: [BLOCK.GRASS, BLOCK.DIRT, 0], laser: [BLOCK.BASALT, BLOCK.BASALT, 0],
@@ -271,13 +273,18 @@ function generatePlace(w) {
     }
     for (let i = 0; i < 24; i++) { const [x, z] = pick(13, 28), y = w.top(x, z); if (y > WATER_LEVEL) tower(x, z, 1 + Math.floor(rand() * 4), BLOCK.BASALT, i % 3 ? 0 : BLOCK.GLOW); }
   }
+  let start = null;
   if (shape.built) {
     const box = (x0, y0, z0, x1, y1, z1, b, onlyAir) => {
       for (let x = x0; x <= x1; x++) for (let y = y0; y <= y1; y++) for (let z = z0; z <= z1; z++) if (!onlyAir || w.get(x, y, z) === BLOCK.AIR) put(x, y, z, b);
     };
     const plant = (x, z, b) => { const y = w.top(x, z); if (w.get(x, y, z) === BLOCK.GRASS && w.get(x, y + 1, z) === BLOCK.AIR) put(x, y + 1, z, b); };
-    BUILDS[place]({ put, box, ball, tower, pick, plant, top: (x, z) => w.top(x, z), level: LEVEL, sea: WATER_LEVEL });
+    const t = { put, box, ball, tower, pick, plant, top: (x, z) => w.top(x, z), level: LEVEL, sea: WATER_LEVEL };
+    BUILDS[place](t);
+    // a build may choose its own start and the middle of its ring of arches (it then places its own treasure)
+    start = t.start;
+    w.ring = t.ring;
   }
-  chests(3);
-  w.spawn = { x: cx + .5, y: LEVEL + 1, z: cz + .5 };
+  if (!start) chests(3);
+  w.spawn = start || { x: cx + .5, y: LEVEL + 1, z: cz + .5 };
 }

@@ -4,7 +4,113 @@ import { THINGS, thingBlock } from './furniture.js';
 
 const thing = (name, dir = 0) => thingBlock(THINGS.findIndex(t => t[0] === name), dir);
 
+// A palm: a leaning trunk with long leaves that droop at the tips.
+function palm(t, x, y, z, height, lean = 0) {
+  let px = x;
+  for (let k = 1; k <= height; k++) { px = x + Math.round(lean * k / height); t.put(px, y + k, z, B.WOOD); }
+  const top = y + height;
+  t.put(px, top + 1, z, B.LEAVES);
+  for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1]]) {
+    const long = dx && dz ? 2 : 3;
+    for (let k = 1; k <= long; k++) t.put(px + dx * k, top + (k === long ? 0 : 1), z + dz * k, B.LEAVES);
+  }
+}
+
 export const BUILDS = {
+  // a modern house on a tall rock: pool in the middle, glass rooms, roof decks and a helipad
+  skyhouse(t) {
+    const D = 22; // the deck
+    const disc = (cx, cz, r, fn) => {
+      for (let x = Math.floor(cx - r - 1); x <= cx + r + 1; x++) for (let z = Math.floor(cz - r - 1); z <= cz + r + 1; z++) {
+        const d = Math.hypot(x - cx, z - cz);
+        if (d <= r) fn(x, z, d);
+      }
+    };
+    // the rock, rough and mossy, narrower below the deck
+    for (let x = 12; x <= 84; x++) for (let z = 12; z <= 84; z++) {
+      const d = Math.hypot(x - 48, z - 48), a = Math.atan2(z - 48, x - 48);
+      for (let y = 1; y <= D; y++) {
+        const edge = y >= D - 1 ? 31 : 31 - Math.min(5, 2 + (D - 2 - y) * .5) + Math.sin(a * 9 + y * .2) * 1.6 + Math.sin(a * 17) * .9;
+        if (d > edge) continue;
+        const moss = Math.sin(x * .9 + y * .5) + Math.sin(z * .8 - y * .7);
+        t.put(x, y, z, y >= D - 1 ? B.SNOW : moss > 1 ? B.GRASS : moss < -1.5 ? B.DIRT : B.STONE);
+      }
+    }
+    // the deck: white and sandy rings, with a glass rail round the edge
+    disc(48, 48, 31, (x, z, d) => {
+      t.put(x, D, z, (d > 11.5 && d <= 14) || (d > 18 && d <= 19.5) || (d > 24 && d <= 28) ? B.SAND : B.SNOW);
+      if (d > 29.8) t.put(x, D + 1, z, B.GLASS);
+    });
+    // the pool, one block deep so it is easy to hop out
+    disc(48, 48, 9.6, (x, z, d) => {
+      if (d > 8.3) return t.put(x, D, z, B.STONE);
+      const dx = Math.abs(x - 48), dz = Math.abs(z - 48);
+      t.put(x, D, z, B.WATER);
+      t.put(x, D - 1, z, Math.abs(dx - dz) < 1 || Math.round(d) === 6 ? B.SNOW : B.SAND);
+    });
+    for (let i = 0; i < 12; i++) { // lamps round the pool
+      const a = i * Math.PI / 6 + .26, x = Math.round(48 + Math.cos(a) * 9.2), z = Math.round(48 + Math.sin(a) * 9.2);
+      if (x < 42 && Math.abs(z - 48) < 6) continue; // leave the view from the start open
+      t.put(x, D + 1, z, B.WOOD); t.put(x, D + 2, z, B.GLOW);
+    }
+    // a rocky island in the pool, with palms
+    disc(54, 48, 3, (x, z, d) => t.box(x, D - 1, z, x, D + (d < 1.5 ? 2 : d < 2.5 ? 1 : 0), z, B.STONE));
+    palm(t, 54, D + 2, 47, 8, -2); palm(t, 55, D + 2, 49, 6, 1); palm(t, 45, D, 37, 4);
+
+    // the two side houses, each with a roof deck and stairs up to it
+    for (const [z0, z1, out] of [[19, 27, -1], [69, 77, 1]]) {
+      const front = out < 0 ? z1 : z0, back = out < 0 ? z0 : z1;
+      for (let x = 42; x <= 54; x++) for (let z = z0; z <= z1; z++) {
+        const wall = x === 42 || x === 54 || z === z0 || z === z1;
+        for (let y = D + 1; y <= D + 8; y++) if (wall) t.put(x, y, z, z === back && y <= D + 4 ? B.PLANK : x % 6 === 0 ? B.WOOD : B.GLASS);
+        t.put(x, D, z, B.PLANK); t.put(x, D + 5, z, B.PLANK);
+      }
+      t.box(46, D + 1, front, 50, D + 4, front, B.AIR); // the way in
+      for (let z = z0 - 2 + (out > 0 ? 1 : 0); z <= z1 + 1 + (out > 0 ? 1 : 0); z++) t.box(40, D + 9, z, 56, D + 9, z, B.SNOW);
+      for (let k = 1; k <= 8; k++) t.box(31 + k, D + 1, out < 0 ? 25 : 69, 31 + k, D + k, out < 0 ? 27 : 71, B.PLANK);
+    }
+    // inside: a sitting room on one side and a kitchen table on the other
+    t.put(45, D + 1, 21, thing('Sofa')); t.put(46, D + 1, 21, thing('Sofa')); t.put(46, D + 1, 24, thing('Telly', 2));
+    t.put(51, D + 1, 21, thing('Fish tank')); t.put(44, D + 1, 23, thing('Plant pot'));
+    t.put(47, D + 1, 73, thing('Table')); t.put(46, D + 1, 73, thing('Chair', 1)); t.put(48, D + 1, 73, thing('Chair', 3));
+    t.put(52, D + 1, 75, thing('Fridge', 2)); t.put(51, D + 1, 75, thing('Cooker', 2)); t.put(44, D + 1, 75, thing('Bed', 2));
+
+    // the helipad on the left roof
+    disc(49, 22, 5, (x, z) => t.put(x, D + 9, z, B.BASALT));
+    for (let k = -2; k <= 2; k++) { t.put(49 + k, D + 9, 20, B.SNOW); t.put(49 + k, D + 9, 24, B.SNOW); } // a big H
+    t.box(49, D + 9, 21, 49, D + 9, 23, B.SNOW);
+    // bushes and sun beds on the right roof
+    for (let x = 42; x <= 54; x += 3) t.box(x, D + 10, 77, x + 1, D + 10, 78, B.LEAVES);
+    for (const x of [44, 48, 52]) t.put(x, D + 10, 74, thing('Bed', 2));
+    for (const [x, z] of [[41, 17], [55, 17], [41, 79], [55, 79]]) { t.put(x, D + 10, z, B.WOOD); t.put(x, D + 11, z, B.GLOW); }
+
+    // the back of the house: two glass towers either side of a mossy spire
+    for (const [z0, z1] of [[35, 43], [53, 61]]) for (let x = 66; x <= 73; x++) for (let z = z0; z <= z1; z++) {
+      const wall = x === 66 || x === 73 || z === z0 || z === z1;
+      for (let y = D + 1; y <= D + 10; y++) if (wall) t.put(x, y, z, x === 73 ? B.PLANK : z === z0 || z === z1 ? (x % 7 === 3 ? B.WOOD : B.GLASS) : B.GLASS);
+      t.put(x, D, z, B.PLANK); t.put(x, D + 5, z, B.PLANK);
+    }
+    for (const z of [39, 57]) t.box(66, D + 1, z - 1, 66, D + 3, z + 1, B.AIR);
+    t.put(70, D + 1, 37, thing('Piano')); t.put(70, D + 1, 59, thing('Bookshelf', 2)); t.put(70, D + 1, 57, thing('Rug'));
+    disc(71, 48, 3.6, (x, z, d) => {
+      const h = D + 10 - Math.floor(Math.max(0, d - 2) * 2);
+      for (let y = D + 1; y <= h; y++) t.put(x, y, z, (x * 3 + y * 5 + z * 7) % 11 < 3 ? B.GRASS : B.STONE);
+    });
+    // the long roof deck on top
+    t.box(60, D + 11, 32, 76, D + 11, 64, B.SNOW);
+    for (let z = 33; z <= 63; z += 3) t.box(76, D + 12, z, 76, D + 12, z + 1, B.LEAVES);
+    for (let x = 65; x <= 74; x += 3) for (const z of [32, 64]) t.put(x, D + 12, z, B.LEAVES);
+    palm(t, 70, D + 11, 48, 4, 1);
+    // white walkways from the side roofs up to the top
+    for (const flip of [z => z, z => 96 - z]) {
+      for (let z = 24; z <= 27; z++) for (let x = 57; x <= 63; x++) t.put(x, D + 9, flip(z), B.SNOW);
+      for (let z = 28; z <= 31; z++) for (let x = 60; x <= 63; x++) t.put(x, D + (z < 30 ? 9 : 10), flip(z), B.SNOW);
+    }
+    // treasure
+    for (const [x, y, z] of [[53, D + 10, 20], [52, D + 1, 71], [74, D + 12, 62]]) t.put(x, y, z, B.CHEST);
+    t.ring = { x: 48.5, z: 48.5 };
+    t.start = { x: 36.5, y: D + 1, z: 48.5 };
+  },
   tornado(t) {
     const y = t.level;
     for (let i = 0; i < 26; i++) { // bare, wind-blown trees

@@ -24,6 +24,7 @@ export const PLACES = {
   christmas: { name: 'Christmas Island', colour: '#18a050', sky: '#1b2a55', fog: '#3a4a78', sea: '#24508a', hello: 'Merry Christmas! Open the presents and ride the sleigh.' },
   chomper: { name: 'Chomper Island', colour: '#2f8f3a', sky: '#f6c9a0', fog: '#fbe0c4', sea: '#2f7a8a', hello: 'Chomper Island! Grab your sword, shield and armour.' },
   asteroid: { name: 'Asteroid Island', colour: '#8a7aff', sky: '#05061a', fog: '#0c0e2a', sea: null, hello: 'Asteroid Island! Jump high and ride the rocket.' },
+  skyhouse: { name: 'Sky House Island', colour: '#ffd45a', sky: '#9fd8ff', fog: '#cdeaff', sea: '#2a7fd0', hello: 'Sky House! Climb to the roofs. Press Fly if you fall in the sea.' },
   tornado: { name: 'Tornado Island', colour: '#7d8aa6', sky: '#8089a2', fog: '#6a7388', sea: '#3a5064', hello: 'Tornado Island! Run into a tornado and whirl!' },
 };
 export const PLACE_IDS = Object.keys(PLACES);
@@ -53,8 +54,8 @@ export function walkable(w, sx, sz) {
 }
 
 // Arches go in a wide ring of open, level spots a child can walk to, so nothing built is in the way.
-function openSpots(w, names, cx, cz, floor, ring) {
-  const cells = [...walkable(w, Math.floor(cx), Math.floor(cz))].map(k => k.split(',').map(Number));
+function openSpots(w, names, cx, cz, floor, ring, from = { x: cx, z: cz }) {
+  const cells = [...walkable(w, Math.floor(from.x), Math.floor(from.z))].map(k => k.split(',').map(Number));
   const rank = ([x, y, z]) => {
     const d = Math.hypot(x + .5 - cx, z + .5 - cz);
     if (d < 3) return Infinity;
@@ -76,7 +77,8 @@ function openSpots(w, names, cx, cz, floor, ring) {
 
 export function portalSpots(world) {
   const here = PLACE_IDS.filter(p => p !== world.place), s = world.spawn;
-  const out = openSpots(world, here, s.x, s.z, s.y, world.place === 'home' || world.place === 'shark' ? 11 : 16);
+  const mid = world.ring || s;
+  const out = openSpots(world, here, mid.x, mid.z, s.y, world.place === 'home' || world.place === 'shark' ? 11 : 16, s);
   for (const isle of world.extraIsles) out.push(...openSpots(world, here, isle.x, isle.z, world.ground(isle.x, isle.z) + 1, 9));
   return out;
 }
