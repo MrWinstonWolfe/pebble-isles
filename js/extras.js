@@ -98,6 +98,33 @@ function person(shirt, skin, hat, nose) {
   eyes(g, .11, 1.26, .21, .07); box(g, .1, .1, .08, nose, 0, 1.15, .23);
   return g;
 }
+// the princesses of Princess Island: our own, one colour each
+function princess(gown, trim, hair, skin) {
+  const g = new THREE.Group();
+  for (const s of [-1, 1]) box(g, .14, .1, .2, trim, s * .12, .05, .2); // shoes peeping out
+  box(g, .8, .22, .66, gown, 0, .2, 0); box(g, .66, .22, .54, gown, 0, .42, 0); box(g, .5, .2, .42, gown, 0, .63, 0);
+  box(g, .82, .06, .68, trim, 0, .12, 0);
+  box(g, .36, .38, .28, gown, 0, .92, 0); box(g, .4, .08, .31, trim, 0, .76, 0);
+  for (const s of [-1, 1]) { box(g, .16, .14, .2, trim, s * .26, 1.05, 0); box(g, .1, .36, .12, skin, s * .28, .82, 0); }
+  box(g, .4, .38, .36, skin, 0, 1.31, 0);
+  box(g, .46, .12, .42, hair, 0, 1.53, 0); box(g, .46, .72, .1, hair, 0, 1.2, -.22);
+  for (const s of [-1, 1]) box(g, .07, .5, .28, hair, s * .23, 1.27, -.05);
+  box(g, .3, .07, .26, '#ffd21f', 0, 1.62, 0);
+  for (const x of [-.12, 0, .12]) box(g, .06, x ? .1 : .16, .06, '#ffd21f', x, x ? 1.7 : 1.73, .1);
+  box(g, .06, .06, .03, trim, 0, 1.62, .14);
+  eyes(g, .1, 1.34, .19, .06); box(g, .12, .035, .03, '#d8506a', 0, 1.21, .19);
+  return g;
+}
+// name, gown, trim, hair, skin
+const PRINCESSES = [
+  ['Rosa', '#ff6fa5', '#ffd3e4', '#5a3420', '#d99a6c'], ['Lily', '#f4f0ff', '#8fd0ff', '#f2cc55', '#ffd9b0'],
+  ['Amber', '#f5a52a', '#ffe9a8', '#a8401c', '#ffd9b0'], ['Skye', '#3d9be0', '#d4f0ff', '#1c1a22', '#8a5a3c'],
+  ['Violet', '#8b5fd6', '#e2d4ff', '#1c1a22', '#ffd9b0'], ['Coral', '#ff6a5a', '#ffd0c4', '#2a1810', '#6b4028'],
+  ['Hazel', '#3fae6a', '#c8f4d4', '#7a4a24', '#f0c090'], ['Pearl', '#ffc2da', '#ffffff', '#e8e0f0', '#b87a50'],
+];
+// where the first two wait: inside the castle walls
+const AT_CASTLE = [[72, 44], [72, 52]];
+
 function balloonDog(c) {
   const g = new THREE.Group();
   legs(g, c, [-.13, .13], [-.25, .25], .35, .16);
@@ -154,20 +181,34 @@ const hash = (seed, i) => Math.imul(seed + i * 977 + 13, 2654435761) >>> 0;
 export function spawnResidents(world, scene) {
   const set = RESIDENTS[world.place], out = [];
   if (!set) return out;
+  const put = (name, model, gait, size, x, z, phase) => {
+    const mesh = new THREE.Group();
+    if (size > 2) model.scale.setScalar(size); else if (size > 1.2) model.scale.setScalar(size * .9);
+    mesh.add(model);
+    const mouth = MOUTHS[name] && { y: MOUTHS[name][0] * model.scale.y, z: MOUTHS[name][1] * model.scale.z };
+    const love = heart(); love.visible = false; love.position.y = size > 2 ? size * 1.1 : 2.2; mesh.add(love);
+    scene.add(mesh);
+    out.push({ id: out.length, name, gait, mouth, resident: true, tall: size > 2 ? size * .45 : .6 * size, reach: .6 * Math.max(1, size), range: size > 2 ? 3 : 1.8, home: { x: x + .5, y: world.ground(x, z) + 1, z: z + .5 }, mesh, heart: love, phase });
+  };
   for (let i = 0; out.length < set.count && i < 600; i++) {
     const h = hash(world.seed, i), angle = (h % 628) / 100, d = 15 + ((h >>> 10) % 1000) / 1000 * 17;
     const x = Math.floor(48 + Math.cos(angle) * d), z = Math.floor(48 + Math.sin(angle) * d);
     const y = world.ground(x, z);
     if (world.top(x, z) !== y || y < 9 || y > 13) continue; // on open ground, not up a tree or on a roof
     const [name, build, gait, size] = set.kinds[out.length % set.kinds.length];
-    const mesh = new THREE.Group(), model = build();
-    if (size > 2) model.scale.setScalar(size); else if (size > 1.2) model.scale.setScalar(size * .9);
-    mesh.add(model);
-    const mouth = MOUTHS[name] && { y: MOUTHS[name][0] * model.scale.y, z: MOUTHS[name][1] * model.scale.z };
-    const love = heart(); love.visible = false; love.position.y = size > 2 ? size * 1.1 : 2.2; mesh.add(love);
-    scene.add(mesh);
-    out.push({ id: out.length, name, gait, mouth, resident: true, tall: size > 2 ? size * .45 : .6 * size, reach: .6 * Math.max(1, size), range: size > 2 ? 3 : 1.8, home: { x: x + .5, y: y + 1, z: z + .5 }, mesh, heart: love, phase: i * 1.7 });
+    put(name, build(), gait, size, x, z, i * 1.7);
   }
+  if (world.place === 'princess') PRINCESSES.forEach(([name, ...look], i) => {
+    let spot = AT_CASTLE[i];
+    for (let k = 0; !spot && k < 200; k++) { // the others stroll on open grass, nearer the arrival spot
+      const h = hash(world.seed, 700 + i * 31 + k), angle = (h % 628) / 100, d = 5 + ((h >>> 10) % 1000) / 1000 * 7;
+      const x = Math.floor(48 + Math.cos(angle) * d), z = Math.floor(48 + Math.sin(angle) * d);
+      if (world.top(x, z) === world.ground(x, z) && world.ground(x, z) >= 9 && world.ground(x, z) <= 13) spot = [x, z];
+    }
+    if (!spot) return;
+    put('Princess ' + name, princess(...look), 'walk', 1, ...spot, i * 2.3);
+    out[out.length - 1].proper = true; // a real name, so no "The" in front of it
+  });
   return out;
 }
 

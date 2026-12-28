@@ -444,7 +444,7 @@ function collect(a) {
 }
 function greet(a) {
   play('friend'); a.heart.visible = true;
-  toast(`The ${a.name.toLowerCase()} likes you!`, 1400);
+  toast(a.proper ? `${a.name} likes you!` : `The ${a.name.toLowerCase()} likes you!`, 1400);
 }
 const fishCount = () => store.get(FISH) || 0;
 const CATCHES = ['a tiny orange fish', 'a stripy fish', 'a puffer fish', 'a silver sardine', 'a rainbow fish', 'a big blue tuna', 'a starfish', 'an old boot', 'a golden fish'];
