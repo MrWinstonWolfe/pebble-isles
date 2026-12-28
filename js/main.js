@@ -8,8 +8,8 @@ import { buildChunk, CHUNK } from './mesh.js';
 import { CHARACTERS, faceCanvas, makeAvatar, spawnAnimals, moveAnimals } from './creatures.js';
 import { host, join } from './net.js';
 import { whirl } from './storm.js';
-import { play, setSound, say, hush } from './sound.js';
-import { LINES, nextLine, bubble } from './talk.js';
+import { play, setSound, say, hush, cry } from './sound.js';
+import { LINES, nextLine, clipFor, bubble } from './talk.js';
 import { makeSky, makeWater, makeShadows, makeParticles, makeHand } from './effects.js';
 import { spawnPuffer, drawPuffer, creep, denSpots } from './puffer.js';
 import { PLACES, PLACE_IDS, inPortal } from './places.js';
@@ -448,7 +448,7 @@ function collect(a) {
 }
 function talk(a) {
   const line = nextLine(a);
-  say(line, 1.15 + (a.id % 4) * .12);
+  say(clipFor(a.name, line));
   if (a.bubble) a.mesh.remove(a.bubble);
   const b = a.bubble = bubble(a.name, line);
   b.position.y = 2.75; a.mesh.add(b);
@@ -456,7 +456,8 @@ function talk(a) {
   a.quiet = setTimeout(() => a.mesh.remove(b), 4500);
 }
 function greet(a) {
-  play('friend'); a.heart.visible = true;
+  if (!cry(a.name)) play('friend');
+  a.heart.visible = true;
   if (LINES[a.name]) return talk(a);
   toast(a.proper ? `${a.name} likes you!` : `The ${a.name.toLowerCase()} likes you!`, 1400);
 }
@@ -529,7 +530,7 @@ function befriend(a) {
   if (a.car) { play('place'); ride(a.colour); Object.assign(player, { x: a.mesh.position.x, y: a.mesh.position.y + .05, z: a.mesh.position.z }); a.mesh.visible = false; return toast('Vroom! Press Get out to stop driving.', 3000); }
   if (a.resident) return greet(a);
   if (place === 'critter') return collect(a);
-  play('friend');
+  if (!cry(a.name)) play('friend');
   if (friends.has(a.id)) return toast(`The ${a.name.toLowerCase()} is your friend!`, 1200);
   friends.add(a.id); a.heart.visible = true;
   toast(`You made friends with a ${a.name.toLowerCase()}!`);

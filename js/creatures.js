@@ -32,7 +32,7 @@ export function faceCanvas(c) {
   px(c.face, 0, 0, 16, 16);
   if (c.name === 'Panda') { px('#2b2b33', 2, 4, 5, 5); px('#2b2b33', 9, 4, 5, 5); }
   px('#fff', 3, 5, 3, 3); px('#fff', 10, 5, 3, 3); px('#141418', 4, 6, 2, 2); px('#141418', 10, 6, 2, 2);
-  const beak = c.name === 'Chicken' || c.name === 'Duck' || c.name === 'Penguin';
+  const beak = ['Chicken', 'Duck', 'Penguin', 'Goose', 'Turkey', 'Rooster'].includes(c.name);
   if (beak) px('#f59a1d', 6, 9, 4, 3); else { px('#141418', 7, 9, 2, 2); px('#141418', 5, 12, 6, 1); }
   return el;
 }
@@ -52,7 +52,7 @@ function head(c, size, y, z) {
   const ear = flat(c.name === 'Panda' ? '#2b2b33' : c.body);
   if (c.name === 'Cow') g.add(box(size * .7, size * .3, size * .12, flat('#e9b7a6'), 0, -size * .32, size * .52));
   if (c.snout) g.add(box(size * .45, size * .3, size * .14, flat(c.snout), 0, -size * .18, size * .55));
-  if (c.name === 'Chicken' || c.name === 'Duck') g.add(box(size * .4, size * .18, size * .3, flat('#f59a1d'), 0, -size * .14, size * .62));
+  if (['Chicken', 'Duck', 'Goose', 'Turkey', 'Rooster'].includes(c.name)) g.add(box(size * .4, size * .18, size * .3, flat('#f59a1d'), 0, -size * .14, size * .62));
   if (c.comb) g.add(box(size * .16, size * .22, size * .45, flat('#d8303a'), 0, size * .6, 0));
   if (c.horns) for (const s of [-1, 1]) g.add(box(size * .12, size * .3, size * .12, flat('#efe6cf'), s * size * .3, size * .62, 0));
   for (const s of [-1, 1]) {

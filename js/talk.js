@@ -18,6 +18,8 @@ export function nextLine(who) {
   return mine[i];
 }
 
+export const clipFor = (name, line) => `voice/${name.split(' ').at(-1).toLowerCase()}-${LINES[name].indexOf(line) + 1}.mp3`;
+
 // a white bubble that floats over the speaker's head and shows through walls
 export function bubble(name, text) {
   const c = document.createElement('canvas');

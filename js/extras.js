@@ -75,6 +75,37 @@ function swan() {
   eyes(g, .12, 1.15, .45, .06);
   return g;
 }
+// farmyard friends who only live on Farm Island
+const bird = { ears: 'none', two: true, wings: true };
+function goat() {
+  const g = new THREE.Group();
+  g.add(makeAnimal({ name: 'Goat', body: '#e9e4d8', face: '#f4efe4', ears: 'flop', size: .9, leg: .32, len: .75, horns: true, tail: '#e9e4d8' }));
+  box(g, .1, .2, .08, '#b9b2a4', 0, .48, .66); // beard
+  return g;
+}
+const donkey = () => { const g = new THREE.Group(); g.add(makeAnimal({ name: 'Donkey', body: '#8e8a92', face: '#d9d4cf', ears: 'long', size: 1.05, leg: .46, len: .9, mane: '#4a4650', tail: '#4a4650' })); return g; };
+const rooster = () => {
+  const g = new THREE.Group();
+  g.add(makeAnimal({ ...bird, name: 'Rooster', body: '#c2451f', face: '#f2a23c', size: .75, leg: .24, len: .55, comb: true }));
+  for (const [i, c] of ['#1f6b4a', '#27456e', '#1f6b4a'].entries()) box(g, .06, .34 - i * .05, .12, c, (i - 1) * .08, .62, -.3);
+  return g;
+};
+function turkey() {
+  const g = new THREE.Group();
+  g.add(makeAnimal({ ...bird, name: 'Turkey', body: '#6b4a30', face: '#c98a7a', size: .95, leg: .24, len: .6 }));
+  for (let i = -3; i <= 3; i++) { const f = box(g, .13, .6, .05, i % 2 ? '#8a5a30' : '#d8a25e', 0, .62, -.34); f.geometry.translate(0, .22, 0); f.rotation.z = i * .36; }
+  box(g, .06, .18, .06, '#d8303a', 0, .55, .62);
+  return g;
+}
+function goose() {
+  const g = new THREE.Group();
+  legs(g, '#f59a1d', [-.13, .13], [0], .24, .09);
+  box(g, .5, .38, .75, '#f4f4f0', 0, .43, 0); box(g, .16, .6, .16, '#f4f4f0', 0, .85, .32);
+  box(g, .24, .22, .28, '#f4f4f0', 0, 1.22, .38); box(g, .14, .09, .2, '#f59a1d', 0, 1.18, .6);
+  eyes(g, .13, 1.27, .45, .06);
+  return g;
+}
+
 function cupcake(icing) {
   const g = new THREE.Group();
   legs(g, '#6b4a30', [-.14, .14], [0], .2, .1);
@@ -165,7 +196,8 @@ const RESIDENTS = {
   dino: { count: 10, kinds: [['Longneck', () => longneck(), 'walk', 2], ['Three-horn', threehorn, 'walk', 1.6], ['Chomper', () => chomper(), 'walk', 1.7], ['Little longneck', () => longneck('#4fb0a0'), 'walk', 1]] },
   snow: { count: 36, kinds: [['Snow bunny', () => beast('Bunny', { body: '#ffffff', face: '#ffffff', tail: '#f4f4f4' }), 'hop', 1], ['Brown bunny', () => beast('Bunny'), 'hop', 1], ['Grey bunny', () => beast('Bunny', { body: '#a9acb6', face: '#c4c7d0' }), 'hop', 1]] },
   princess: { count: 10, kinds: [['Unicorn', () => unicorn(), 'walk', 1.2], ['Swan', swan, 'walk', 1], ['Lilac unicorn', () => unicorn('#a86be8'), 'walk', 1.2]] },
-  farm: { count: 24, kinds: ['Cow', 'Sheep', 'Chicken', 'Piglet', 'Horse', 'Duck'].map(n => [n, () => beast(n), n === 'Chicken' ? 'hop' : 'walk', 1]) },
+  farm: { count: 44, kinds: [...['Cow', 'Sheep', 'Chicken', 'Piglet', 'Horse', 'Duck', 'Puppy', 'Kitten'].map(n => [n, () => beast(n), n === 'Chicken' ? 'hop' : 'walk', 1]),
+    ['Goat', goat, 'hop', 1], ['Donkey', donkey, 'walk', 1], ['Rooster', rooster, 'hop', 1], ['Turkey', turkey, 'walk', 1], ['Goose', goose, 'walk', 1]] },
   food: { count: 14, kinds: [['Pink cupcake', () => cupcake('#ff9fce'), 'hop', 1], ['Mint cupcake', () => cupcake('#9fe8c6'), 'hop', 1], ['Choc cupcake', () => cupcake('#8a5436'), 'walk', 1]] },
   laser: { count: 8, kinds: [['Green robot', () => robot('#38ffb0'), 'walk', 1], ['Pink robot', () => robot('#ff4ad0'), 'walk', 1]] },
   giant: { count: 9, kinds: [['Giant kitten', () => beast('Kitten'), 'walk', 5], ['Giant chicken', () => beast('Chicken'), 'hop', 5], ['Giant bunny', () => beast('Bunny'), 'hop', 5], ['Giant puppy', () => beast('Puppy'), 'walk', 4]] },
