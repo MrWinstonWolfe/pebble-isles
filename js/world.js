@@ -195,6 +195,7 @@ const SHAPES = {
   // no ground of its own: the build raises a rock out of the sea
   skyhouse: { r: 0, sea: 4, liquid: BLOCK.WATER, flat: 29, top: BLOCK.SAND, under: BLOCK.SAND, built: true },
   cloud: { r: 0, sea: 4, liquid: BLOCK.WATER, flat: 29, top: BLOCK.SAND, under: BLOCK.SAND, built: true }, // floats above the sea
+  turtle: { r: 0, sea: 4, liquid: BLOCK.WATER, flat: 29, top: BLOCK.SAND, under: BLOCK.SAND, built: true }, // the island is a turtle
   ...Object.fromEntries(Object.entries({
     dino: [BLOCK.GRASS, BLOCK.DIRT, 4], snow: [BLOCK.SNOW, BLOCK.DIRT, 3], princess: [BLOCK.GRASS, BLOCK.DIRT, 0],
     farm: [BLOCK.GRASS, BLOCK.DIRT, 0], food: [BLOCK.GRASS, BLOCK.DIRT, 0], laser: [BLOCK.BASALT, BLOCK.BASALT, 0],
@@ -285,6 +286,7 @@ function generatePlace(w) {
     // a build may choose its own start and the middle of its ring of arches (it then places its own treasure)
     start = t.start;
     w.ring = t.ring;
+    w.keepClear = t.keepClear;
   }
   if (!start) chests(3);
   w.spawn = start || { x: cx + .5, y: LEVEL + 1, z: cz + .5 };

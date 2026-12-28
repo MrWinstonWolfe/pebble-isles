@@ -40,6 +40,7 @@ function note(at, len, from, to, mouth, { wobble = 0, rate = 0, vol = .3, type =
   o.connect(f).connect(g).connect(ctx.destination); o.start(t); o.stop(t + len);
 }
 export const CALLS = {
+  'Baby turtle': () => [0, .16].forEach(at => note(at, .12, 640, 900, 1500, { vol: .35 })),
   Cow: () => { note(0, .35, 115, 140, 320, { vol: .5 }); note(.3, .8, 140, 95, 520, { vol: .5 }); },
   Sheep: () => note(0, .9, 330, 290, 900, { wobble: 30, rate: 9 }),
   Goat: () => { note(0, .25, 430, 470, 1300, { wobble: 45, rate: 14 }); note(.28, .55, 470, 380, 1200, { wobble: 50, rate: 14 }); },
@@ -78,6 +79,7 @@ export function play(name) {
     else if (name === 'hiss') [0, .2, .4, .6, .8].forEach((at, i) => tone(1500 + i * 200, at, .18, 'sawtooth', .025, 2400 + i * 200));
     else if (name === 'boom') { tone(160, 0, .5, 'sawtooth', .14, 30); tone(90, 0, .6, 'square', .12, 28); tone(700, 0, .12, 'square', .06, 80); }
     else if (name === 'thunder') { tone(110, 0, .9, 'sawtooth', .09, 30); tone(70, .15, 1.2, 'square', .07, 28); tone(55, .5, 1.1, 'sawtooth', .08, 25); }
+    else if (name === 'firework') { tone(400, 0, .25, 'sine', .03, 1400); [900, 1300, 700, 1100].forEach((f, i) => tone(f, .28 + i * .03, .2, 'square', .018, f / 3)); }
     else if (name === 'chomp') { tone(240, 0, .1, 'square', .1, 90); tone(200, .12, .14, 'square', .1, 60); }
     else if (name === 'popped') { tone(500, 0, .18, 'square', .09, 60); [700, 900, 1200].forEach((f, i) => tone(f, .1 + i * .07, .14, 'triangle', .1)); }
     else if (name === 'star') [523, 659, 784, 1047, 784, 1047].forEach((f, i) => tone(f, i * .11, .22, 'square', .06));

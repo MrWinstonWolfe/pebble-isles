@@ -1,6 +1,7 @@
 // Landscaping and buildings for the second batch of islands. Every design is made up for this game.
 import { BLOCK as B } from './world.js';
 import { THINGS, thingBlock } from './furniture.js';
+import { PADS } from './turtle.js';
 
 const thing = (name, dir = 0) => thingBlock(THINGS.findIndex(t => t[0] === name), dir);
 
@@ -17,6 +18,85 @@ function palm(t, x, y, z, height, lean = 0) {
 }
 
 export const BUILDS = {
+  // an island riding on the back of a giant sea turtle, with a treasure room in its mouth
+  turtle(t) {
+    const D = 15, cx = 45, cz = 48;
+    const around = (x0, z0, r, fn) => {
+      for (let x = Math.floor(x0 - r - 1); x <= x0 + r + 1; x++) for (let z = Math.floor(z0 - r - 1); z <= z0 + r + 1; z++) {
+        const d = Math.hypot(x - x0, z - z0);
+        if (d <= r + .3) fn(x, z, d);
+      }
+    };
+    // the shell: flat on top, stepping down into the sea, patterned in six-sided plates
+    const plates = [];
+    for (let row = -6; row <= 6; row++) for (let col = -6; col <= 6; col++) plates.push([cx + col * 9 + (row & 1) * 4.5, cz + row * 7.8]);
+    around(cx, cz, 32, (x, z, d) => {
+      const top = d <= 24 ? D : Math.max(7, D - Math.round(d - 24));
+      const [a, b] = plates.map(([px, pz]) => Math.hypot(x - px, z - pz)).sort((p, q) => p - q);
+      const skin = d > 30 ? B.YELLOW : b - a < 1.1 ? B.WOOD : a < 1.6 ? B.LEAVES : B.GREENW;
+      t.box(x, 4, z, x, top - 1, z, B.PLANK);
+      t.put(x, top, z, skin);
+    });
+    // the tail
+    for (let x = 5; x <= 15; x++) { const w = Math.floor((x - 3) / 4); t.box(x, 7, cz - w, x, 8 + Math.floor((x - 5) / 4), cz + w, B.GREENW); }
+
+    // neck and head, facing back at the children
+    for (let x = 66; x <= 76; x++) for (let z = 42; z <= 54; z++) t.box(x, 4, z, x, D, z, (x * 3 + z * 7) % 11 ? B.GREENW : B.MINT);
+    for (let x = 73; x <= 91; x++) for (let z = 38; z <= 58; z++) for (let y = 6; y <= 28; y++) {
+      const round = Math.max(0, Math.abs(z - cz) - 6) + Math.max(0, y - 23) + Math.max(0, x - 85);
+      if (round <= 6) t.put(x, y, z, (x * 5 + y * 3 + z * 7) % 17 ? B.GREENW : B.MINT);
+    }
+    // great big eyes and nostrils
+    for (const z0 of [42, 52]) {
+      t.box(73, D + 8, z0, 73, D + 11, z0 + 3, B.SNOW);
+      t.box(73, D + 9, z0 + 1, 73, D + 10, z0 + 2, B.BASALT);
+    }
+    for (const z of [46, 50]) t.put(73, D + 7, z, B.BASALT);
+    // the mouth, and the treasure room behind it
+    t.box(73, D + 1, 44, 76, D + 5, 52, B.AIR);
+    t.box(76, D + 1, 42, 87, D + 6, 54, B.AIR);
+    for (let x = 73; x <= 87; x++) for (let z = 45; z <= 51; z++) t.put(x, D, z, B.CANDY); // the tongue
+    for (let z = 44; z <= 52; z += 2) t.put(73, D + 5, z, B.SNOW); // teeth
+    for (const x of [79, 84]) for (const z of [44, 52]) t.put(x, D + 7, z, B.GLOW);
+    around(85, cz, 3, (x, z, d) => t.box(x, D + 1, z, x, D + 3 - Math.round(d), z, B.GOLD));
+    t.put(85, D + 4, cz, B.CHEST);
+    for (const [x, z, b] of [[79, 43, B.CHEST], [79, 53, B.CHEST], [82, 43, B.DIAMOND], [82, 53, B.EMERALD], [84, 43, B.EMERALD], [84, 53, B.DIAMOND]]) t.put(x, D + 1, z, b);
+
+    // the wishing tree behind the start
+    t.box(21, D + 1, 47, 23, D + 12, 49, B.WOOD);
+    const blossom = [B.CANDY, B.LEAVES, B.MINT, B.PURPLEW, B.LEAVES, B.GLOW, B.CANDY, B.LEAVES];
+    for (let dx = -7; dx <= 7; dx++) for (let dy = -4; dy <= 5; dy++) for (let dz = -7; dz <= 7; dz++)
+      if (Math.hypot(dx, dy * 1.4, dz) <= 7.2) t.put(22 + dx, D + 15 + dy, cz + dz, blossom[(dx * 3 + dy * 5 + dz * 7 + 210) % 8]);
+
+    // bounce pads
+    for (const [px, pz] of PADS) around(px - .5, pz - .5, 1.6, (x, z, d) => t.put(x, D, z, d < .8 ? B.YELLOW : B.PURPLEW));
+    // the treehouse you bounce up to
+    for (const [x, z] of [[26, 27], [26, 34]]) t.box(x, D + 1, z, x, D + 10, z, B.WOOD);
+    t.box(26, D + 6, 27, 31, D + 6, 34, B.PLANK);
+    for (let k = 0; k < 3; k++) t.box(25 + k, D + 11 + k, 26 + k, 30 - k, D + 11 + k, 35 - k, B.RED);
+    t.put(27, D + 7, 28, B.CHEST); t.put(27, D + 7, 33, thing('Teddy', 1));
+
+    // a striped lighthouse
+    around(45, 26, 2, (x, z) => { for (let y = D + 1; y <= D + 12; y++) t.put(x, y, z, Math.floor((y - D - 1) / 3) % 2 ? B.SNOW : B.RED); });
+    t.put(45, D + 13, 26, B.GLOW); t.put(45, D + 14, 26, B.RED);
+    // a toadstool cottage
+    t.box(43, D + 1, 68, 49, D + 5, 74, B.SNOW); t.box(44, D + 1, 69, 48, D + 5, 73, B.AIR);
+    t.box(45, D + 1, 68, 47, D + 3, 68, B.AIR);
+    for (let k = 0; k < 4; k++) around(46, 71, 6 - k * 1.5, (x, z) => t.put(x, D + 6 + k, z, (x * 3 + z * 5) % 9 ? B.RED : B.SNOW));
+    t.put(44, D + 1, 70, B.CHEST); t.put(47, D + 1, 26, B.CHEST);
+    t.put(44, D + 1, 73, thing('Bed', 2)); t.put(48, D + 1, 73, thing('Toy box', 2)); t.put(46, D + 5, 71, B.GLOW);
+    // little glowing mushrooms and flowers
+    for (const [x, z, c] of [[33, 25, B.CANDY], [57, 26, B.ORANGEW], [66, 39, B.PURPLEW], [66, 58, B.BLUE], [56, 70, B.CANDY], [33, 71, B.ORANGEW], [25, 62, B.BLUE]]) {
+      t.box(x, D + 1, z, x, D + 3, z, B.SNOW); t.box(x - 1, D + 4, z - 1, x + 1, D + 4, z + 1, c); t.put(x, D + 5, z, B.GLOW);
+    }
+    for (let x = 53; x <= 71; x += 4) for (const z of [44, 52]) { t.put(x, D + 1, z, B.WOOD); t.put(x, D + 2, z, B.GLOW); } // lamps to the mouth
+    for (let i = 0; i < 90; i++) { const x = 45 + (i * 37) % 41 - 20, z = 48 + (i * 53) % 43 - 21; if (t.top(x, z) === D) t.put(x, D + 1, z, B.FLOWER); }
+
+    t.ring = { x: cx + .5, z: cz + .5 };
+    t.start = { x: 36.5, y: D + 1, z: cz + .5 };
+    // no arches on the way to the mouth, or on the pads
+    t.keepClear = (x, z) => (x > 52 && Math.abs(z - 48.5) < 4) || PADS.some(([px, pz]) => Math.hypot(x - px, z - pz) < 3);
+  },
   // a farm floating among the clouds: a stream that pours off the front, fields, a pen, a house and a purple gate
   cloud(t) {
     const D = 24; // the grass

@@ -19,6 +19,7 @@ import { COUNT, MAX, HEAL, HEAL_WAIT, newMobs, stalk, swat, biteFor, pack, unpac
 import { THINGS, isThing, thingOf, thingBlock, facing } from './furniture.js';
 import { makeFun } from './fun.js';
 import { makeRides, onBouncyCastle } from './rides.js';
+import { padUnder } from './turtle.js';
 import { makePortals, label } from './portals.js';
 import { CRITTERS, MONSTERS } from './protocol.js';
 import { spawnResidents, makeScenery, PETS, makePet, movePet, makeCar } from './extras.js';
@@ -190,7 +191,7 @@ function show(next) {
   for (const m of seaStrips) m.visible = !!look.sea;
   if (look.sea) seaMat.color.set(look.sea);
   seaMat.opacity = place === 'lava' ? 1 : .75;
-  const night = ['moon', 'laser', 'asteroid', 'christmas'].includes(place);
+  const night = ['moon', 'laser', 'asteroid', 'christmas', 'turtle'].includes(place);
   const clear = !night && place !== 'tornado'; // the storm brings its own clouds
   sky.set(look, { cloudy: clear && place !== 'lava', sunny: clear, night });
   sky.show(true);
@@ -861,6 +862,8 @@ function update(dt) {
   const grounded = !flying && move(world, { ...player }, 0, -.05, 0).grounded;
   if (grounded && jump && !wet) vy = using === 'boots' ? 14 : using === 'balloon' ? 10 : 7.8;
   if (grounded && vy <= 0 && onBouncyCastle(place, player)) { vy = 13; play('place'); }
+  const thrown = grounded && vy <= 0 ? padUnder(place, player) : 0;
+  if (thrown) { vy = thrown; play('star'); }
   const twist = place === 'tornado' && !flying && riding < 0 ? whirl(player, (Date.now() % 1e7) / 1000) : null;
   if (twist) {
     vy = twist.vy;
@@ -872,6 +875,8 @@ function update(dt) {
     else vy = Math.max(vy, -3); // drift down like a leaf
   }
   const flat = move(world, player, dx, 0, dz);
+  // swimming with jump held: scramble out onto the bank
+  if (jump && flat.bumped && !flying && world.get(Math.floor(player.x), Math.floor(player.y - .6), Math.floor(player.z)) === BLOCK.WATER) vy = 6;
   // hop up single blocks so small fingers do not need the jump button
   if (flat.bumped && grounded && (dx || dz) && vy <= 0) {
     const probe = { x: player.x, y: player.y + 1.05, z: player.z };

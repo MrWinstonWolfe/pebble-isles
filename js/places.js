@@ -26,6 +26,7 @@ export const PLACES = {
   asteroid: { name: 'Asteroid Island', colour: '#8a7aff', sky: '#05061a', fog: '#0c0e2a', sea: null, hello: 'Asteroid Island! Jump high and ride the rocket.' },
   skyhouse: { name: 'Sky House Island', colour: '#ffd45a', sky: '#9fd8ff', fog: '#cdeaff', sea: '#2a7fd0', hello: 'Sky House! Climb to the roofs. Press Fly if you fall in the sea.' },
   cloud: { name: 'Cloud Island', colour: '#7fd0ff', sky: '#7cc4ff', fog: '#c4e6ff', sea: '#2a78d0', hello: 'Cloud Island! Fell off? Swim up the waterfall, or press Fly.' },
+  turtle: { name: 'Giant Turtle Island', colour: '#2fd6a0', sky: '#2b1d5c', fog: '#5b3b82', sea: '#1f4f9a', hello: 'You are riding a GIANT TURTLE! Walk into its mouth...' },
   tornado: { name: 'Tornado Island', colour: '#7d8aa6', sky: '#8089a2', fog: '#6a7388', sea: '#3a5064', hello: 'Tornado Island! Run into a tornado and whirl!' },
 };
 export const PLACE_IDS = Object.keys(PLACES);
@@ -65,7 +66,7 @@ function openSpots(w, names, cx, cz, floor, ring, from = { x: cx, z: cz }) {
       if (!solidAt(w, x + dx, y - 1, z + dz) || [0, 1, 2].some(h => solidAt(w, x + dx, y + h, z + dz))) rough++;
     return Math.abs(d - ring) + Math.abs(y - floor) * 2 + rough * 3;
   };
-  const best = cells.map(c => [rank(c), c]).filter(c => c[0] < Infinity).sort((a, b) => a[0] - b[0]);
+  const best = cells.map(c => [rank(c), c]).filter(([r, [x, , z]]) => r < Infinity && !w.keepClear?.(x + .5, z + .5)).sort((a, b) => a[0] - b[0]);
   const found = [];
   for (const gap of [4, 3, 2.2]) for (const [, [x, y, z]] of best) {
     if (found.length === names.length) break;

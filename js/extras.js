@@ -2,6 +2,7 @@
 import * as THREE from '../vendor/three.module.js';
 import { makeAnimal, ANIMALS, heart } from './creatures.js';
 import { makeStorm } from './storm.js';
+import { makeTurtle, babyTurtle } from './turtle.js';
 
 const flat = color => new THREE.MeshBasicMaterial({ color });
 function box(g, w, h, d, color, x, y, z) {
@@ -193,6 +194,7 @@ function alien(c) {
 
 // name, how to build it, gait, and how big it looks
 const RESIDENTS = {
+  turtle: { count: 8, at: [[40, 44], [40, 53], [50, 41], [51, 55], [45, 60], [44, 37], [55, 46], [34, 54]], kinds: [['Baby turtle', babyTurtle, 'walk', 1]] },
   cloud: { count: 10, at: [[30, 25], [33, 26], [31, 29], [35, 29], [35, 25], [30, 58], [34, 58], [58, 30], [61, 66], [42, 70]],
     kinds: ['Sheep', 'Piglet', 'Cow', 'Sheep', 'Puppy'].map(n => [n, () => beast(n), 'walk', 1]) },
   dino: { count: 10, kinds: [['Longneck', () => longneck(), 'walk', 2], ['Three-horn', threehorn, 'walk', 1.6], ['Chomper', () => chomper(), 'walk', 1.7], ['Little longneck', () => longneck('#4fb0a0'), 'walk', 1]] },
@@ -305,11 +307,12 @@ export function makeScenery(world, scene) {
   let zapped = () => false;
 
   if (place === 'tornado') updates.push(...makeStorm(add));
+  if (place === 'turtle') updates.push(...makeTurtle(add));
   if (place === 'cloud') {
     // the shimmer inside the purple gate
     const shimmer = new THREE.Mesh(new THREE.BoxGeometry(.2, 4, 3), new THREE.MeshBasicMaterial({ color: '#a23cff', transparent: true, opacity: .7 }));
     shimmer.position.set(68.5, 27, 69.5); add(shimmer);
-    updates.push(now => { shimmer.material.opacity = .65 + Math.sin(now / 300) * .15; });
+    updates.push(now => { shimmer.material.opacity = .65 + Math.sin(now / .3) * .15; });
     // the game only draws the tops of water, so the two falls are drawn here, with foam streaks running down
     const blue = new THREE.MeshBasicMaterial({ color: '#4aa8f0', transparent: true, opacity: .75 }), foam = new THREE.MeshBasicMaterial({ color: '#e8f8ff' });
     for (const [x, top, bottom] of [[18.5, 25, 8.85], [70.5, 30, 25]]) {
@@ -318,7 +321,7 @@ export function makeScenery(world, scene) {
       const drops = [];
       for (let i = 0; i < 14; i++) drops.push(add(new THREE.Mesh(new THREE.BoxGeometry(.94, .7, .16), foam)));
       updates.push(now => drops.forEach((drop, i) =>
-        drop.position.set(x - .02, top - .4 - (now / 110 + i * 3.7) % (top - bottom - .7), 47.2 + (i * 5 % 14) * .19)));
+        drop.position.set(x - .02, top - .4 - (now / .11 + i * 3.7) % (top - bottom - .7), 47.2 + (i * 5 % 14) * .19)));
     }
     // fat white clouds drifting round, below the island
     const white = new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: .85 }), cube = new THREE.BoxGeometry(1, 1, 1);
@@ -331,7 +334,7 @@ export function makeScenery(world, scene) {
       puffs.push(add(cloud));
     }
     updates.push(now => puffs.forEach((cloud, i) => {
-      const a = i * Math.PI * 2 / puffs.length + now / 90000, r = 50 + (i % 3) * 13;
+      const a = i * Math.PI * 2 / puffs.length + now / 90, r = 50 + (i % 3) * 13;
       cloud.position.set(48 + Math.cos(a) * r, 10.5 + (i % 4) * 1.7, 48 + Math.sin(a) * r);
     }));
   }
