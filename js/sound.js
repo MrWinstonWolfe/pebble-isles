@@ -1,5 +1,16 @@
 let ctx = null, on = true;
-export function setSound(v) { on = v; }
+export function setSound(v) { on = v; if (!v) hush(); }
+export function hush() { globalThis.speechSynthesis?.cancel(); }
+// read a line aloud in the device's own voice
+export function say(text, pitch = 1.3) {
+  if (!on || !globalThis.speechSynthesis) return;
+  try {
+    hush(); // one voice at a time
+    const u = new SpeechSynthesisUtterance(text);
+    u.lang = 'en-GB'; u.pitch = pitch; u.rate = .95;
+    speechSynthesis.speak(u);
+  } catch { /* no voice on this device */ }
+}
 function tone(freq, at, len, type = 'square', vol = .06, to = freq) {
   const o = ctx.createOscillator(), g = ctx.createGain(), t = ctx.currentTime + at;
   o.type = type; o.frequency.setValueAtTime(freq, t); o.frequency.exponentialRampToValueAtTime(to, t + len);

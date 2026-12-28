@@ -7,7 +7,8 @@ import { makeAtlas, blockIcon, NAMES } from './textures.js';
 import { buildChunk, CHUNK } from './mesh.js';
 import { CHARACTERS, faceCanvas, makeAvatar, spawnAnimals, moveAnimals } from './creatures.js';
 import { host, join } from './net.js';
-import { play, setSound } from './sound.js';
+import { play, setSound, say, hush } from './sound.js';
+import { LINES, nextLine, bubble } from './talk.js';
 import { makeSky, makeWater, makeShadows, makeParticles, makeHand } from './effects.js';
 import { spawnPuffer, drawPuffer, creep, denSpots } from './puffer.js';
 import { PLACES, PLACE_IDS, inPortal } from './places.js';
@@ -157,6 +158,7 @@ function show(next) {
   for (const o of octopuses) scene.remove(o.mesh);
   onRide = null; $('getout').hidden = true;
   ride(-1);
+  hush();
   place = next;
   world = worldFor(place);
   dirty.clear();
@@ -442,8 +444,18 @@ function collect(a) {
   net?.send({ t: 'catch', id: a.id });
   updateStars(); saveSoon();
 }
+function talk(a) {
+  const line = nextLine(a);
+  say(line, 1.15 + (a.id % 4) * .12);
+  if (a.bubble) a.mesh.remove(a.bubble);
+  const b = a.bubble = bubble(a.name, line);
+  b.position.y = 2.75; a.mesh.add(b);
+  clearTimeout(a.quiet);
+  a.quiet = setTimeout(() => a.mesh.remove(b), 4500);
+}
 function greet(a) {
   play('friend'); a.heart.visible = true;
+  if (LINES[a.name]) return talk(a);
   toast(a.proper ? `${a.name} likes you!` : `The ${a.name.toLowerCase()} likes you!`, 1400);
 }
 const fishCount = () => store.get(FISH) || 0;
