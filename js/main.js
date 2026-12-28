@@ -12,7 +12,7 @@ import { play, setSound, say, hush, cry } from './sound.js';
 import { LINES, nextLine, clipFor, bubble } from './talk.js';
 import { makeSky, makeWater, makeShadows, makeParticles, makeHand } from './effects.js';
 import { spawnPuffer, drawPuffer, creep, denSpots } from './puffer.js';
-import { PLACES, PLACE_IDS, inPortal } from './places.js';
+import { PLACES, PLACE_IDS, inPortal, inCloudGate, CLOUD_GATE } from './places.js';
 import { spawnCritters, spawnMonsters, spawnOctopuses, moveCritters, spawnSea, moveSea } from './wildlife.js';
 import { TOOLS, toolOf, plan, BLOCK_TOOLS, TOOL_BLOCKS } from './tools.js';
 import { COUNT, MAX, HEAL, HEAL_WAIT, newMobs, stalk, swat, biteFor, pack, unpack, spawnChomper, drawChomper, makeStands, makeArms, dress } from './chomper.js';
@@ -909,7 +909,7 @@ function update(dt) {
     scene.background.set(under ? '#1d6fb8' : PLACES[place].sky);
     sky.show(!under);
   }
-  const gate = portals.spots.find(p => inPortal(p, player));
+  const gate = portals.spots.find(p => inPortal(p, player)) || (place === 'cloud' && inCloudGate(player) ? CLOUD_GATE : null);
   if (!gate) armed = true;
   else if (armed) travel(gate.to);
   movePartner(dt);

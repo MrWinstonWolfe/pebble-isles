@@ -193,6 +193,8 @@ function alien(c) {
 
 // name, how to build it, gait, and how big it looks
 const RESIDENTS = {
+  cloud: { count: 10, at: [[30, 25], [33, 26], [31, 29], [35, 29], [35, 25], [30, 58], [34, 58], [58, 30], [61, 66], [42, 70]],
+    kinds: ['Sheep', 'Piglet', 'Cow', 'Sheep', 'Puppy'].map(n => [n, () => beast(n), 'walk', 1]) },
   dino: { count: 10, kinds: [['Longneck', () => longneck(), 'walk', 2], ['Three-horn', threehorn, 'walk', 1.6], ['Chomper', () => chomper(), 'walk', 1.7], ['Little longneck', () => longneck('#4fb0a0'), 'walk', 1]] },
   snow: { count: 36, kinds: [['Snow bunny', () => beast('Bunny', { body: '#ffffff', face: '#ffffff', tail: '#f4f4f4' }), 'hop', 1], ['Brown bunny', () => beast('Bunny'), 'hop', 1], ['Grey bunny', () => beast('Bunny', { body: '#a9acb6', face: '#c4c7d0' }), 'hop', 1]] },
   princess: { count: 10, kinds: [['Unicorn', () => unicorn(), 'walk', 1.2], ['Swan', swan, 'walk', 1], ['Lilac unicorn', () => unicorn('#a86be8'), 'walk', 1.2]] },
@@ -223,6 +225,10 @@ export function spawnResidents(world, scene) {
     scene.add(mesh);
     out.push({ id: out.length, name, gait, mouth, resident: true, tall: size > 2 ? size * .45 : .6 * size, reach: .6 * Math.max(1, size), range: size > 2 ? 3 : 1.8, home: { x: x + .5, y: world.ground(x, z) + 1, z: z + .5 }, mesh, heart: love, phase });
   };
+  set.at?.forEach(([x, z], i) => { // an island that says exactly where its animals live
+    const [name, build, gait, size] = set.kinds[i % set.kinds.length];
+    put(name, build(), gait, size, x, z, i * 1.7);
+  });
   for (let i = 0; out.length < set.count && i < 600; i++) {
     const h = hash(world.seed, i), angle = (h % 628) / 100, d = 15 + ((h >>> 10) % 1000) / 1000 * 17;
     const x = Math.floor(48 + Math.cos(angle) * d), z = Math.floor(48 + Math.sin(angle) * d);
@@ -299,6 +305,36 @@ export function makeScenery(world, scene) {
   let zapped = () => false;
 
   if (place === 'tornado') updates.push(...makeStorm(add));
+  if (place === 'cloud') {
+    // the shimmer inside the purple gate
+    const shimmer = new THREE.Mesh(new THREE.BoxGeometry(.2, 4, 3), new THREE.MeshBasicMaterial({ color: '#a23cff', transparent: true, opacity: .7 }));
+    shimmer.position.set(68.5, 27, 69.5); add(shimmer);
+    updates.push(now => { shimmer.material.opacity = .65 + Math.sin(now / 300) * .15; });
+    // the game only draws the tops of water, so the two falls are drawn here, with foam streaks running down
+    const blue = new THREE.MeshBasicMaterial({ color: '#4aa8f0', transparent: true, opacity: .75 }), foam = new THREE.MeshBasicMaterial({ color: '#e8f8ff' });
+    for (const [x, top, bottom] of [[18.5, 25, 8.85], [70.5, 30, 25]]) {
+      const sheet = new THREE.Mesh(new THREE.BoxGeometry(.9, top - bottom, 3), blue);
+      sheet.position.set(x, (top + bottom) / 2, 48.5); add(sheet);
+      const drops = [];
+      for (let i = 0; i < 14; i++) drops.push(add(new THREE.Mesh(new THREE.BoxGeometry(.94, .7, .16), foam)));
+      updates.push(now => drops.forEach((drop, i) =>
+        drop.position.set(x - .02, top - .4 - (now / 110 + i * 3.7) % (top - bottom - .7), 47.2 + (i * 5 % 14) * .19)));
+    }
+    // fat white clouds drifting round, below the island
+    const white = new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: .85 }), cube = new THREE.BoxGeometry(1, 1, 1);
+    const puffs = [];
+    for (let i = 0; i < 18; i++) {
+      const cloud = new THREE.Group();
+      for (const [x, y, z, w, h, d] of [[0, 0, 0, 5, 1.4, 3.5], [1.6, .9, .6, 2.6, 1.2, 2.2], [-2, .7, -.6, 2.2, 1, 2.2]]) {
+        const m = new THREE.Mesh(cube, white); m.position.set(x, y, z); m.scale.set(w, h, d); cloud.add(m);
+      }
+      puffs.push(add(cloud));
+    }
+    updates.push(now => puffs.forEach((cloud, i) => {
+      const a = i * Math.PI * 2 / puffs.length + now / 90000, r = 50 + (i % 3) * 13;
+      cloud.position.set(48 + Math.cos(a) * r, 10.5 + (i % 4) * 1.7, 48 + Math.sin(a) * r);
+    }));
+  }
   if (place === 'car') {
     for (let i = 0; i < 6; i++) { // parked cars waiting for a driver
       const a = i * Math.PI / 3 + .5, x = 48 + Math.cos(a) * 16, z = 48 + Math.sin(a) * 16;

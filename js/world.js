@@ -194,6 +194,7 @@ const SHAPES = {
   asteroid: { r: 40, sea: 4, liquid: 0, flat: 29, top: BLOCK.MOONROCK, under: BLOCK.BASALT, hills: 4, built: true },
   // no ground of its own: the build raises a rock out of the sea
   skyhouse: { r: 0, sea: 4, liquid: BLOCK.WATER, flat: 29, top: BLOCK.SAND, under: BLOCK.SAND, built: true },
+  cloud: { r: 0, sea: 4, liquid: BLOCK.WATER, flat: 29, top: BLOCK.SAND, under: BLOCK.SAND, built: true }, // floats above the sea
   ...Object.fromEntries(Object.entries({
     dino: [BLOCK.GRASS, BLOCK.DIRT, 4], snow: [BLOCK.SNOW, BLOCK.DIRT, 3], princess: [BLOCK.GRASS, BLOCK.DIRT, 0],
     farm: [BLOCK.GRASS, BLOCK.DIRT, 0], food: [BLOCK.GRASS, BLOCK.DIRT, 0], laser: [BLOCK.BASALT, BLOCK.BASALT, 0],

@@ -25,6 +25,7 @@ export const PLACES = {
   chomper: { name: 'Chomper Island', colour: '#2f8f3a', sky: '#f6c9a0', fog: '#fbe0c4', sea: '#2f7a8a', hello: 'Chomper Island! Grab your sword, shield and armour.' },
   asteroid: { name: 'Asteroid Island', colour: '#8a7aff', sky: '#05061a', fog: '#0c0e2a', sea: null, hello: 'Asteroid Island! Jump high and ride the rocket.' },
   skyhouse: { name: 'Sky House Island', colour: '#ffd45a', sky: '#9fd8ff', fog: '#cdeaff', sea: '#2a7fd0', hello: 'Sky House! Climb to the roofs. Press Fly if you fall in the sea.' },
+  cloud: { name: 'Cloud Island', colour: '#7fd0ff', sky: '#7cc4ff', fog: '#c4e6ff', sea: '#2a78d0', hello: 'Cloud Island! Fell off? Swim up the waterfall, or press Fly.' },
   tornado: { name: 'Tornado Island', colour: '#7d8aa6', sky: '#8089a2', fog: '#6a7388', sea: '#3a5064', hello: 'Tornado Island! Run into a tornado and whirl!' },
 };
 export const PLACE_IDS = Object.keys(PLACES);
@@ -82,5 +83,9 @@ export function portalSpots(world) {
   for (const isle of world.extraIsles) out.push(...openSpots(world, here, isle.x, isle.z, world.ground(isle.x, isle.z) + 1, 9));
   return out;
 }
+
+// the big purple gate built into Cloud Island leads to Portal Island
+export const CLOUD_GATE = { x: 68.5, y: 25, z: 69.5, to: 'portal' };
+export const inCloudGate = p => Math.abs(p.x - CLOUD_GATE.x) < .6 && Math.abs(p.z - CLOUD_GATE.z) < 1.5 && p.y > CLOUD_GATE.y - 2 && p.y < CLOUD_GATE.y + 2.5;
 
 export const inPortal = (p, player) => Math.hypot(player.x - p.x, player.z - p.z) < .8 && player.y > p.y - 2 && player.y < p.y + 2.5;

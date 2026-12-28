@@ -17,6 +17,68 @@ function palm(t, x, y, z, height, lean = 0) {
 }
 
 export const BUILDS = {
+  // a farm floating among the clouds: a stream that pours off the front, fields, a pen, a house and a purple gate
+  cloud(t) {
+    const D = 24; // the grass
+    const reach = (x, z) => ((x - 48) ** 4 + (z - 48) ** 4) ** .25; // a square with rounded corners
+    for (let x = 16; x <= 80; x++) for (let z = 16; z <= 80; z++) {
+      const s = reach(x, z);
+      if (s > 29) continue;
+      const hang = Math.max(2, Math.min(12, Math.round((29 - s) * .7 + 2 + Math.sin(x * .8) + Math.sin(z * .6) * 1.5)));
+      for (let y = D - hang; y <= D; y++) {
+        const gem = (x * 31 + y * 17 + z * 13) % 97;
+        t.put(x, y, z, y === D ? B.GRASS : y >= D - 3 ? B.DIRT : gem === 0 ? B.GOLD : gem === 1 ? B.EMERALD : gem === 2 ? B.DIAMOND : B.STONE);
+      }
+    }
+    const water = (x, z) => { t.put(x, D, z, B.WATER); t.put(x, D - 1, z, B.SAND); };
+    const lamp = (x, z) => { t.put(x, D + 1, z, B.WOOD); t.put(x, D + 2, z, B.WOOD); t.put(x, D + 3, z, B.GLOW); };
+
+    // a rock at the back with water running down it into a pool
+    for (let x = 70; x <= 76; x++) for (let z = 44; z <= 52; z++) if (reach(x, z) <= 29) t.box(x, D + 1, z, x, D + 5 - (Math.abs(z - 48) > 2 ? 2 : 0), z, B.STONE);
+    t.box(70, D + 1, 47, 70, D + 5, 49, B.WATER);
+    for (let x = 66; x <= 69; x++) for (let z = 45; z <= 51; z++) if (Math.hypot(x - 69, z - 48) <= 3.3) water(x, z);
+    // the stream, with two plank bridges, and the long fall off the front to the sea
+    for (let x = 19; x <= 66; x++) for (let z = 47; z <= 49; z++) water(x, z);
+    for (const x of [30, 46, 62]) t.box(x, D, 47, x + 2, D, 49, B.PLANK);
+    t.box(18, t.sea + 1, 47, 18, D, 49, B.WATER);
+
+    // trees at the back
+    for (const [x, z] of [[72, 31], [66, 34], [73, 38], [68, 40], [72, 57], [67, 60]]) {
+      const top = t.tower(x, z, 4, B.WOOD); t.ball(x, top + 1, z, 2, B.LEAVES);
+    }
+    // the lookout hut
+    for (const [x, z] of [[60, 22], [66, 22], [60, 27], [66, 27]]) t.box(x, D + 1, z, x, D + 4, z, B.WOOD);
+    for (let k = 0; k < 3; k++) t.box(59 + k, D + 5 + k, 21 + k, 67 - k, D + 5 + k, 28 - k, B.PLANK);
+    t.put(63, D + 1, 24, thing('Table')); t.put(62, D + 1, 24, thing('Chair', 1));
+    // the animal pen, with a gap to walk in
+    for (let x = 28; x <= 37; x++) for (let z = 23; z <= 31; z++)
+      if ((x === 28 || x === 37 || z === 23 || z === 31) && !(z === 31 && x >= 32 && x <= 33)) t.put(x, D + 1, z, B.WOOD);
+    // fields in rows, with water between
+    for (let x = 22; x <= 27; x++) for (let z = 31; z <= 43; z++) {
+      if (x === 24) water(x, z);
+      else if (x % 2) { t.put(x, D, z, B.DIRT); t.put(x, D + 1, z, z % 4 ? B.TUFT : B.FLOWER); }
+      else { t.put(x, D, z, B.SAND); if (z % 3 === 0) t.box(x, D + 1, z, x, D + 2, z, B.LEAVES); }
+    }
+    // the house, its door facing the middle
+    t.box(27, D + 1, 62, 35, D + 4, 70, B.PLANK); t.box(28, D + 1, 63, 34, D + 4, 69, B.AIR);
+    for (const [x, z] of [[27, 62], [35, 62], [27, 70], [35, 70]]) t.box(x, D + 1, z, x, D + 4, z, B.WOOD);
+    t.box(30, D + 1, 62, 32, D + 3, 62, B.AIR);
+    for (const z of [65, 66, 67]) { t.put(35, D + 2, z, B.GLASS); t.put(27, D + 2, z, B.GLASS); }
+    for (let k = 0; k < 4; k++) t.box(26 + k, D + 5 + k, 61 + k, 36 - k, D + 5 + k, 71 - k, B.STONE);
+    t.put(28, D + 1, 68, thing('Bed', 2)); t.put(34, D + 1, 68, thing('Fireplace', 2)); t.put(34, D + 1, 64, thing('Table')); t.put(33, D + 1, 64, thing('Chair', 1));
+    t.put(31, D + 4, 66, B.GLOW);
+    // the purple gate
+    t.box(68, D + 1, 67, 68, D + 5, 71, B.BASALT); t.box(68, D + 1, 68, 68, D + 4, 70, B.AIR);
+    for (const z of [67, 71]) t.put(68, D + 6, z, B.GLOW);
+    // tall canes beside it
+    for (let x = 56; x <= 62; x += 2) for (let z = 67; z <= 71; z += 2) t.box(x, D + 1, z, x, D + 2 + ((x + z) % 3 ? 1 : 0), z, B.LEAVES);
+    for (const [x, z] of [[27, 45], [27, 51], [61, 44], [61, 52], [40, 66], [56, 28]]) lamp(x, z);
+    for (let i = 0; i < 260; i++) { const [x, z] = t.pick(8, 30); if (t.top(x, z) === D) t.plant(x, z, i % 4 ? B.TUFT : B.FLOWER); }
+    // treasure
+    for (const [x, z] of [[65, 25], [28, 64], [74, 62]]) t.put(x, D + 1, z, B.CHEST);
+    t.ring = { x: 48.5, z: 48.5 };
+    t.start = { x: 37.5, y: D + 1, z: 53.5 };
+  },
   // a modern house on a tall rock: pool in the middle, glass rooms, roof decks and a helipad
   skyhouse(t) {
     const D = 22; // the deck
