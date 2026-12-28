@@ -7,6 +7,7 @@ import { makeAtlas, blockIcon, NAMES } from './textures.js';
 import { buildChunk, CHUNK } from './mesh.js';
 import { CHARACTERS, faceCanvas, makeAvatar, spawnAnimals, moveAnimals } from './creatures.js';
 import { host, join } from './net.js';
+import { whirl } from './storm.js';
 import { play, setSound, say, hush } from './sound.js';
 import { LINES, nextLine, bubble } from './talk.js';
 import { makeSky, makeWater, makeShadows, makeParticles, makeHand } from './effects.js';
@@ -70,7 +71,7 @@ scene.add(camera);
 // ---------- state ----------
 let world = null, animals = [], bag = loadBag(), progress = newProgress(), friends = new Set(), seed = 0, code = '';
 let net = null, role = 'solo', partner = null, playing = false, look = 0;
-let mode = 'dig', selected = BLOCK.PLANK, flying = false, vy = 0, saveTimer = 0, lastSent = 0, farSent = false;
+let mode = 'dig', selected = BLOCK.PLANK, flying = false, floating = false, vy = 0, saveTimer = 0, lastSent = 0, farSent = false;
 const player = { x: 0, y: 0, z: 0, yaw: Math.PI / 2, pitch: -.15 };
 const chunks = new Map();
 // every place keeps its own world; saved ones are only built when somebody goes there
@@ -190,7 +191,8 @@ function show(next) {
   if (look.sea) seaMat.color.set(look.sea);
   seaMat.opacity = place === 'lava' ? 1 : .75;
   const night = ['moon', 'laser', 'asteroid', 'christmas'].includes(place);
-  sky.set(look, { cloudy: !night && place !== 'lava', sunny: !night, night });
+  const clear = !night && place !== 'tornado'; // the storm brings its own clouds
+  sky.set(look, { cloudy: clear && place !== 'lava', sunny: clear, night });
   sky.show(true);
   $('bag-found').parentElement.hidden = place !== 'critter';
   $('bag-monsters').parentElement.hidden = place !== 'monster';
@@ -858,6 +860,16 @@ function update(dt) {
   const grounded = !flying && move(world, { ...player }, 0, -.05, 0).grounded;
   if (grounded && jump && !wet) vy = using === 'boots' ? 14 : using === 'balloon' ? 10 : 7.8;
   if (grounded && vy <= 0 && onBouncyCastle(place, player)) { vy = 13; play('place'); }
+  const twist = place === 'tornado' && !flying && riding < 0 ? whirl(player, (Date.now() % 1e7) / 1000) : null;
+  if (twist) {
+    vy = twist.vy;
+    move(world, player, twist.vx * dt, 0, twist.vz * dt);
+    if (!floating) { play('place'); toast('Wheee! You are in a tornado!', 1500); }
+    floating = true;
+  } else if (floating) {
+    if (flying || place !== 'tornado' || (vy <= 0 && move(world, { ...player }, 0, -.05, 0).grounded)) floating = false;
+    else vy = Math.max(vy, -3); // drift down like a leaf
+  }
   const flat = move(world, player, dx, 0, dz);
   // hop up single blocks so small fingers do not need the jump button
   if (flat.bumped && grounded && (dx || dz) && vy <= 0) {

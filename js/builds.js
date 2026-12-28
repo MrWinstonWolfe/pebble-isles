@@ -5,6 +5,18 @@ import { THINGS, thingBlock } from './furniture.js';
 const thing = (name, dir = 0) => thingBlock(THINGS.findIndex(t => t[0] === name), dir);
 
 export const BUILDS = {
+  tornado(t) {
+    const y = t.level;
+    for (let i = 0; i < 26; i++) { // bare, wind-blown trees
+      const [x, z] = t.pick(19, 34), top = t.tower(x, z, 3 + (i % 3), B.WOOD);
+      t.put(x + 1, top, z, B.WOOD); t.put(x + 2, top + 1, z, B.WOOD);
+    }
+    // a stone storm shelter with lamps, and a doorway facing the start
+    t.box(66, y + 1, 43, 74, y + 4, 53, B.STONE); t.box(67, y + 1, 44, 73, y + 3, 52, B.AIR);
+    t.box(66, y + 1, 47, 66, y + 3, 49, B.AIR);
+    for (const z of [45, 51]) t.put(73, y + 2, z, B.GLOW);
+    for (let i = 0; i < 160; i++) t.plant(...t.pick(16, 34), B.TUFT);
+  },
   dino(t) {
     for (let i = 0; i < 12; i++) { const [x, z] = t.pick(29, 34), y = t.tower(x, z, 3 + (i % 3), B.WOOD); t.ball(x, y + 1, z, 2, B.LEAVES); }
     for (let i = 0; i < 220; i++) t.plant(...t.pick(3, 33), B.TUFT);

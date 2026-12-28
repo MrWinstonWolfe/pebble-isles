@@ -198,6 +198,7 @@ const SHAPES = {
     monster: [BLOCK.GRASS, BLOCK.DIRT, 5], funfair: [BLOCK.GRASS, BLOCK.DIRT, 0], christmas: [BLOCK.SNOW, BLOCK.DIRT, 0],
     giant: [BLOCK.GRASS, BLOCK.DIRT, 0], dragon: [BLOCK.GRASS, BLOCK.DIRT, 3], rainbow: [BLOCK.GRASS, BLOCK.DIRT, 0], car: [BLOCK.GRASS, BLOCK.DIRT, 0],
     chomper: [BLOCK.GRASS, BLOCK.DIRT, 0],
+    tornado: [BLOCK.GRASS, BLOCK.DIRT, 0],
   }).map(([place, [top, under, hills]]) => [place, { r: 38, sea: 4, liquid: BLOCK.WATER, flat: 29, top, under, hills, built: true }])),
 };
 const LEVEL = WATER_LEVEL + 2; // height of the flat middle

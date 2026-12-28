@@ -1,6 +1,7 @@
 // Who lives on the newer islands, plus pets, cars, lasers and falling snow. All designed for this game.
 import * as THREE from '../vendor/three.module.js';
 import { makeAnimal, ANIMALS, heart } from './creatures.js';
+import { makeStorm } from './storm.js';
 
 const flat = color => new THREE.MeshBasicMaterial({ color });
 function box(g, w, h, d, color, x, y, z) {
@@ -265,6 +266,7 @@ export function makeScenery(world, scene) {
   const add = o => { scene.add(o); things.push(o); return o; };
   let zapped = () => false;
 
+  if (place === 'tornado') updates.push(...makeStorm(add));
   if (place === 'car') {
     for (let i = 0; i < 6; i++) { // parked cars waiting for a driver
       const a = i * Math.PI / 3 + .5, x = 48 + Math.cos(a) * 16, z = 48 + Math.sin(a) * 16;
